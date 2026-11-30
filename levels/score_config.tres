@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ScoreConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/game/score_config.gd" id="1_config"]
+
+[resource]
+script = ExtResource("1_config")
+apple = 10
+group_of_4_bonus = 50
+group_of_5_or_more_bonus = 150
+apple_removed_by_super = 15
+cascade_factor = 0.5

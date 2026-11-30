@@ -1,0 +1,9 @@
+{
+  "id": 1,
+  "mode": "prototype",
+  "width": 8,
+  "height": 6,
+  "colors": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE"],
+  "supers_enabled": ["LIME"],
+  "target_score": 1000
+}
