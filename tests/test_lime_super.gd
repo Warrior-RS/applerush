@@ -19,7 +19,7 @@ var _all_colors: Array[Tile.AppleColor] = []
 
 
 func _initialize() -> void:
-	_all_colors.assign(Tile.AppleColor.values())
+	_all_colors.assign(Tile.AppleColor.values().slice(0, 6))
 	_run()
 
 
@@ -106,12 +106,13 @@ func _test_activation() -> void:
 
 ## Both rules at once: an old SUPER works, and a group of 4+ gives a new one.
 func _test_activation_and_creation() -> void:
+	# 0.2: the only old SUPER of the group decides the cell.
 	_expect("new SUPER in another column", ["L L* L L", "C G R E", "R C B G"], NONE,
-			["L* . . .", "C . R E", "R . B G"])
+			[". L* . .", "C . R E", "R . B G"])
 	_expect("new SUPER in the place of the old one", ["L L* L L", "C G R E", "R C B G"],
 			Vector2i(1, 0), [". L* . .", "C . R E", "R . B G"])
 	_expect("new SUPER survives in the cleared column", ["C L* G", "R L B", "B L R", "G L C", "C E G"],
-			Vector2i(1, 2), ["C . G", "R . B", "B L* R", "G . C", "C . G"])
+			Vector2i(1, 2), ["C L* G", "R . B", "B . R", "G . C", "C . G"])
 
 
 func _test_gravity() -> void:
@@ -255,6 +256,7 @@ func _create_game() -> Game:
 	await process_frame
 	await process_frame
 	game.board_view.snap_duration = 0.0
+	game.board_view.set_resolve_durations(0.0)
 	game.score_system.target_score = 1000000
 	game.cascade_diagnostics = false
 	return game
@@ -280,7 +282,7 @@ func _drag(game: Game, touch: bool, cell: Vector2i, cells: Vector2) -> void:
 
 func _wait_ready(game: Game) -> void:
 	var started: int = Time.get_ticks_msec()
-	while game.state == Game.State.RESOLVING and Time.get_ticks_msec() - started < 8000:
+	while game.is_resolving() and Time.get_ticks_msec() - started < 8000:
 		await process_frame
 
 

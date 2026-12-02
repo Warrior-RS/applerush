@@ -9,6 +9,9 @@ extends Node
 signal line_dragged(axis: MoveSystem.Axis, line: int, offset: float)
 signal line_released(axis: MoveSystem.Axis, line: int, offset: float)
 signal drag_cancelled
+## The line chosen by the gesture may not be moved. The gesture is over: nothing happens
+## until the pointer is released and pressed again.
+signal line_rejected(axis: MoveSystem.Axis, line: int)
 
 const MOUSE_POINTER: int = -1
 const NO_POINTER: int = -2
@@ -19,12 +22,23 @@ const NO_POINTER: int = -2
 ## Tells which cell is under the pointer.
 var board_view: BoardView
 
-## While false, new drags do not start and the current one is cancelled.
-var enabled: bool = true:
+## Answers whether the game accepts input now. Asked every time, so that the controller
+## keeps no copy of the game state.
+var gate: Callable
+## Answers whether a line may be moved: can_drag.call(axis, line). The controller has no
+## rules of its own.
+var can_drag: Callable
+## True if a drag may start. Setting it to false is a separate switch: it cancels the
+## current drag and blocks new ones whatever the gate says.
+var enabled: bool:
+	get:
+		return _switched_on and (not gate.is_valid() or gate.call())
 	set(value):
-		enabled = value
-		if not enabled:
+		_switched_on = value
+		if not value:
 			cancel()
+
+var _switched_on: bool = true
 
 var _pointer: int = NO_POINTER
 var _start_position: Vector2
@@ -124,11 +138,15 @@ func _try_lock_axis(position: Vector2) -> void:
 		return
 	if absf(delta.x) == absf(delta.y):
 		return
-	_axis_locked = true
 	if absf(delta.x) > absf(delta.y):
 		_axis = MoveSystem.Axis.HORIZONTAL
 	else:
 		_axis = MoveSystem.Axis.VERTICAL
+	if can_drag.is_valid() and not can_drag.call(_axis, _line()):
+		_pointer = NO_POINTER
+		line_rejected.emit(_axis, _line())
+		return
+	_axis_locked = true
 
 
 func _line() -> int:

@@ -32,6 +32,7 @@ func _run() -> void:
 	_view.snap_duration = 0.0
 	_view.rollback_duration = 0.0
 	_game.resolve_pause = 0.0
+	_game.board_view.set_resolve_durations(0.0)
 	_game.score_system.target_score = 1000000
 	for touch: bool in [false, true]:
 		_test_row(touch)

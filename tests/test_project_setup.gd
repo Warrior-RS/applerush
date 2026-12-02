@@ -30,7 +30,7 @@ func _check_main_scene() -> void:
 	var title: Label = main.get_node_or_null("%Title") as Label
 	var subtitle: Label = main.get_node_or_null("%Subtitle") as Label
 	_check(title != null and title.text == "AppleRush", "title text")
-	_check(subtitle != null and subtitle.text == "Prototype 0.1", "subtitle text")
+	_check(subtitle != null and subtitle.text == "Prototype 0.2", "subtitle text")
 	main.free()
 
 

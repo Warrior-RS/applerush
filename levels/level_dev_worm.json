@@ -1,0 +1,25 @@
+{
+  "id": 9003,
+  "mode": "dev",
+  "width": 8,
+  "height": 6,
+  "colors": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE", "BLUE"],
+  "supers_enabled": ["LIME", "GREEN"],
+  "target_score": 5000,
+  "test_board": {
+    "rows": [
+      "B L U R G B G G",
+      "R R E C G L U L",
+      "G U L E B E B C",
+      "L C C R E R U~ R",
+      "R R L U E C R U",
+      "L L U R B E E R"
+    ],
+    "worms": [
+      { "id": 1, "source": [2, 1], "target": [2, 2] },
+      { "id": 2, "source": [4, 0], "target": [4, 4] },
+      { "id": 3, "source": [1, 5], "target": [5, 2] },
+      { "id": 4, "source": [5, 4], "target": [2, 4] }
+    ]
+  }
+}

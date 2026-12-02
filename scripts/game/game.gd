@@ -1,45 +1,65 @@
 class_name Game
 extends Control
-## Connects the board logic with its view and input and runs the phases of a move:
+## Connects the board logic with its view and input and runs the phases of a move. What
+## may follow what is written in GameStateMachine.
 ##
-## READY -> DRAGGING -> SNAPPING -> RESOLVING -> READY  (valid move)
-##                                           -> LEVEL_COMPLETE  (target score reached)
-##                                           -> NO_MOVES  (no move is left)
-##                               -> ROLLBACK  -> READY  (invalid move)
-##                               -> READY               (line is back where it was)
-##
-## Restart leads from any of them to READY.
+## Every phase begins with _enter(). If it returns false, the game has started over (or
+## the phase is not allowed) and the caller must stop.
 
 signal state_changed(state: State)
 
-enum State { READY, DRAGGING, SNAPPING, ROLLBACK, RESOLVING, LEVEL_COMPLETE, NO_MOVES }
+const State = GameStateMachine.State
 
 @export_file("*.json") var level_path: String = "res://levels/level_001.json"
-## Seconds between the phases of a resolve step.
-@export var resolve_pause: float = 0.2
+## Seconds before removal and gravity, on top of the animations of BoardView.
+@export var resolve_pause: float = 0.1
 ## Prints every resolve step.
 @export var cascade_diagnostics: bool = true
 @export var score_config: ScoreConfig
+## 0: a new random seed for every session. Any other value plays the session again: the
+## same boards, new apples and SUPER choices for the same moves.
+@export var fixed_seed: int = 0
+## The DEV panel and its information, in debug builds only.
+@export var dev_tools_enabled: bool = true
 
-const NO_PREVIEW: int = -1
+# Not an offset: a worm line may be moved by -1, so -1 cannot mean "no preview".
+const NO_PREVIEW: int = MoveRules.UNLIMITED
 
 ## Loaded from level_path unless set before _ready().
 var level: LevelConfig
 var board: BoardModel
-var state: State = State.READY
+var state_machine: GameStateMachine = GameStateMachine.new()
+var state: State:
+	get:
+		return state_machine.current
 ## Groups made by the last valid move.
 var current_matches: Array[MatchGroup] = []
 var score_system: ScoreSystem
 
+## The seed of the boards and the random SUPER choices of this session, shown in DEV mode.
+var session_seed: int = 0
+var dev_panel: DevPanel
+
 var _generator: BoardGenerator = BoardGenerator.new()
+var _dev_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _resolver: BoardResolver = BoardResolver.new(_generator)
 var _pause_tween: Tween
+# The phase to go on with. A loop runs it, so that phases without animations and pauses
+# do not pile up on the stack.
+var _next_phase: Callable
+var _phase_loop_runs: bool = false
 # Normalized offset the preview was last calculated for.
 var _preview_offset: int = NO_PREVIEW
 # The released move. Shifting by the opposite offset restores the board exactly.
 var _move_axis: MoveSystem.Axis
 var _move_line: int
 var _move_offset: int
+var _move_lines: Array[int] = []
+# What the rules allow the gesture in progress; decided once, when the drag begins.
+## Limits of the search for moves before NO MOVES; 0 means no limit.
+var move_search_max_shifts: int = MoveFinder.DEFAULT_MAX_SHIFTS
+var move_search_max_msec: int = MoveFinder.DEFAULT_MAX_MSEC
+var _drag_options: MoveRules.Options
 
 @onready var board_view: BoardView = %BoardView
 @onready var restart_button: Button = %RestartButton
@@ -49,29 +69,50 @@ var _move_offset: int
 
 
 func _ready() -> void:
+	if SafeArea.is_used():
+		get_viewport().size_changed.connect(_fit_safe_area)
+		_fit_safe_area()
+	state_machine.changed.connect(_on_state_changed)
+	input_controller.gate = state_machine.accepts_input
+	input_controller.can_drag = can_move_line
+	session_seed = fixed_seed if fixed_seed != 0 else RandomSeed.pick()
+	_generator.set_seed(session_seed)
+	_resolver.super_system.set_seed(session_seed + 1)
+	_dev_rng.seed = session_seed + 2
+	if dev_tools_enabled and OS.is_debug_build():
+		dev_panel = DevPanel.new()
+		dev_panel.attach(self)
 	if level == null:
 		level = LevelConfig.load_from_file(level_path)
 	if level == null:
-		hud.show_state("LEVEL CONFIG ERROR")
-		input_controller.enabled = false
+		_enter(State.LEVEL_CONFIG_ERROR)
 		return
 	score_system = ScoreSystem.new(
 			score_config if score_config != null else ScoreConfig.new(), level.target_score)
-	_resolver.supers_enabled = level.supers_enabled
+	_resolver.super_system.enabled_colors = level.supers_enabled
 	restart_button.pressed.connect(restart)
 	regenerate_button.pressed.connect(regenerate)
 	input_controller.board_view = board_view
 	input_controller.line_dragged.connect(_on_line_dragged)
 	input_controller.line_released.connect(_on_line_released)
 	input_controller.drag_cancelled.connect(_on_drag_cancelled)
+	input_controller.line_rejected.connect(_on_line_rejected)
 	board_view.line_settled.connect(_on_line_settled)
 	restart()
 
 
 ## Drops everything in progress and starts the level again with a new valid board.
-## Changes nothing if such a board could not be generated.
+## Changes nothing if such a board could not be generated or there is no level.
 func restart() -> void:
-	var new_board: BoardModel = _generator.generate(level.width, level.height, level.colors)
+	if state == State.LEVEL_CONFIG_ERROR:
+		return
+	_generator.frozen_blue_chance = level.frozen_blue_chance
+	var new_board: BoardModel
+	if level.test_board.is_empty():
+		new_board = _generator.generate(
+				level.width, level.height, level.colors, level.start_frozen)
+	else:
+		new_board = BoardSerializer.from_data(level.test_board)
 	if new_board == null:
 		return
 	if board != null:
@@ -86,57 +127,99 @@ func regenerate() -> void:
 
 ## Starts over with the given board and no score, dropping any move in progress.
 func show_board(new_board: BoardModel) -> void:
+	state_machine.restart(_set_up.bind(new_board))
+
+
+func _set_up(new_board: BoardModel) -> void:
 	input_controller.cancel()
 	if _pause_tween != null:
 		_pause_tween.kill()
 		_pause_tween = null
+	_next_phase = Callable()
 	_clear_preview()
 	board = new_board
 	current_matches = []
 	_resolver.reset()
 	board_view.build(board)
 	score_system.reset()
-	hud.show_score(score_system.score, score_system.target_score)
-	hud.hide_message()
-	_set_state(State.READY)
-	hud.show_state(_state_name())
+	_show_score()
+	_show_state()
 
 
-func _set_state(new_state: State) -> void:
-	if new_state == state:
-		return
-	# The gesture itself must go on while DRAGGING; a new one needs READY.
-	var was_open: bool = _accepts_input(state)
-	state = new_state
-	if _accepts_input(state) != was_open:
-		input_controller.enabled = not was_open
-	hud.show_state(_state_name())
-	state_changed.emit(state)
+func is_resolving() -> bool:
+	return state_machine.is_resolving()
 
 
-func _state_name() -> String:
-	return State.find_key(state).replace("_", " ")
+func _on_state_changed(new_state: State) -> void:
+	_show_state()
+	state_changed.emit(new_state)
 
 
-func _accepts_input(any_state: State) -> bool:
-	return any_state == State.READY or any_state == State.DRAGGING
+func _show_score() -> void:
+	hud.show_score(score_system.score, 0 if level.endless else score_system.target_score)
+
+
+func _show_state() -> void:
+	var state_name: String = GameStateMachine.name_of(state).replace("_", " ")
+	hud.show_state(state_name)
+	if dev_panel != null:
+		dev_panel.refresh()
+	if state == State.LEVEL_COMPLETE or state == State.NO_MOVES:
+		hud.show_message(state_name)
+	elif state == State.CASCADE_LIMIT:
+		hud.show_message("CASCADE LIMIT
+the board is not stable, press Restart")
+	else:
+		hud.hide_message()
+
+
+## Begins a phase. False means that the caller must do nothing more: the phase is not
+## allowed, or a listener of state_changed has started the game over.
+func _enter(new_state: State) -> bool:
+	var run: int = state_machine.run_id
+	return state_machine.go(new_state) and state_machine.run_id == run
+
+
+func can_move_line(axis: MoveSystem.Axis, line: int) -> bool:
+	return board != null and MoveRules.evaluate(board, axis, line).can_move()
+
+
+## Shows what keeps the lines in place: ice, or the ends of worms at both edges.
+func _on_line_rejected(axis: MoveSystem.Axis, line: int) -> void:
+	if state == State.READY:
+		board_view.flash_cells(MoveRules.evaluate(board, axis, line).get_blockers(), TileView.ICE_COLOR)
+
+
+## The rules of the gesture, the same for all its signals. Null if it may not move.
+func _options_for(axis: MoveSystem.Axis, line: int) -> MoveRules.Options:
+	if _drag_options == null or _drag_options.axis != axis or _drag_options.line != line:
+		_drag_options = MoveRules.evaluate(board, axis, line)
+	return _drag_options if _drag_options.can_move() else null
 
 
 func _on_line_dragged(axis: MoveSystem.Axis, line: int, offset: float) -> void:
-	_set_state(State.DRAGGING)
-	board_view.show_line_offset(axis, line, offset)
-	_update_preview(axis, line, roundi(offset))
+	if not state_machine.accepts_input() or board == null:
+		return
+	var options: MoveRules.Options = _options_for(axis, line)
+	if options == null:
+		return
+	if state == State.READY and not _enter(State.DRAGGING):
+		return
+	var clamped: float = options.clamp(offset)
+	board_view.show_lines_offset(axis, line, options.lines, clamped)
+	_update_preview(axis, line, roundi(clamped))
 
 
 func _on_drag_cancelled() -> void:
 	_clear_preview()
 	board_view.clear_line_offset()
-	_set_state(State.READY)
+	if state == State.DRAGGING:
+		_enter(State.READY)
 
 
 ## Highlights the groups the line would make if it were released now.
 func _update_preview(axis: MoveSystem.Axis, line: int, steps: int) -> void:
-	var normalized: int = MoveSystem.normalize_offset(board, axis, steps)
+	var normalized: int = MoveSystem.normalize_offset(board, axis, steps, line)
 	if normalized == _preview_offset:
 		return
 	_preview_offset = normalized
@@ -148,17 +231,24 @@ func _update_preview(axis: MoveSystem.Axis, line: int, steps: int) -> void:
 
 func _clear_preview() -> void:
 	_preview_offset = NO_PREVIEW
+	_drag_options = null
 	board_view.clear_highlight()
 
 
 ## Snaps the line to the nearest cell. The move is judged after the snap.
 func _on_line_released(axis: MoveSystem.Axis, line: int, offset: float) -> void:
-	_set_state(State.SNAPPING)
+	if not state_machine.accepts_input() or board == null:
+		return
+	var options: MoveRules.Options = _options_for(axis, line)
+	if options == null or not _enter(State.SNAPPING):
+		return
 	_clear_preview()
+	var clamped: float = options.clamp(offset)
 	_move_axis = axis
 	_move_line = line
-	_move_offset = roundi(offset)
-	_shift_and_animate(_move_offset, offset - _move_offset, board_view.snap_duration)
+	_move_lines = options.lines
+	_move_offset = roundi(clamped)
+	_shift_and_animate(_move_offset, clamped - _move_offset, board_view.snap_duration)
 
 
 func _on_line_settled() -> void:
@@ -166,12 +256,14 @@ func _on_line_settled() -> void:
 		State.SNAPPING:
 			_validate_move()
 		State.ROLLBACK:
-			_set_state(State.READY)
+			_enter(State.READY)
 
 
 func _validate_move() -> void:
-	if MoveSystem.normalize_offset(board, _move_axis, _move_offset) == 0:
-		_set_state(State.READY)
+	if not _enter(State.VALIDATING):
+		return
+	if MoveSystem.normalize_offset(board, _move_axis, _move_offset, _move_line) == 0:
+		_enter(State.READY)
 		return
 	var matches: Array[MatchGroup] = MatchFinder.find_matches(board)
 	if matches.is_empty():
@@ -182,7 +274,8 @@ func _validate_move() -> void:
 
 ## Restores the model at once and plays the line going back the way it came.
 func _roll_back() -> void:
-	_set_state(State.ROLLBACK)
+	if not _enter(State.ROLLBACK):
+		return
 	_clear_preview()
 	var length: int = (board.get_width() if _move_axis == MoveSystem.Axis.HORIZONTAL
 			else board.get_height())
@@ -193,48 +286,193 @@ func _roll_back() -> void:
 ## Plays resolve steps until the board is stable, even if the target is reached earlier.
 func _resolve(matches: Array[MatchGroup]) -> void:
 	current_matches = matches
-	_set_state(State.RESOLVING)
 	_resolver.diagnostics = cascade_diagnostics
+	if not _resolver.super_system.super_effect_resolved.is_connected(_on_super_effect):
+		_resolver.super_system.super_effect_resolved.connect(_on_super_effect)
 	var drag_cell: Vector2i = MoveSystem.shifted_cell(board, _move_axis,
 			input_controller.get_start_cell(), _move_offset)
 	_resolver.begin(board, level.colors, drag_cell)
-	_remove_matches()
+	_start_removal()
 
 
-func _remove_matches() -> void:
-	_resolver.remove_matches()
-	score_system.add_step(_resolver.matches, _resolver.effect_cells.size(), _resolver.cascade_step)
-	hud.show_score(score_system.score, score_system.target_score)
-	board_view.update_all_tiles()
-	_after_pause(_refill)
+func _start_removal() -> void:
+	if not _enter(State.MATCH_REMOVAL) or not _run_resolver(_resolver.start_removal):
+		return
+	_continue_supers()
 
 
-func _refill() -> void:
-	_resolver.refill()
-	board_view.update_all_tiles()
-	if _resolver.advance():
-		_after_pause(_remove_matches)
-	elif score_system.is_target_reached():
-		_set_state(State.LEVEL_COMPLETE)
-		hud.show_message("LEVEL COMPLETE")
-	elif not MoveSystem.has_possible_move(board):
-		_set_state(State.NO_MOVES)
-		hud.show_message("NO MOVES")
+func _on_super_effect(tile: Tile, cell: Vector2i, hit_cells: Array[Vector2i]) -> void:
+	if not is_resolving():
+		return
+	var cells: Array[Vector2i] = [cell]
+	cells.append_array(hit_cells)
+	board_view.flash_cells(cells, TileView.BODY_COLORS[tile.color])
+
+
+## Plays a chain link by link. Nothing is removed and nothing falls until it ends.
+func _continue_supers() -> void:
+	if _resolver.has_pending_supers():
+		if state != State.SUPER_RESOLUTION and not _enter(State.SUPER_RESOLUTION):
+			return
+		board_view.show_highlight(_resolver.super_system.get_hit_cells())
+		_after_pause(_resolve_next_supers)
 	else:
-		_set_state(State.READY)
+		_finish_removal()
+
+
+func _resolve_next_supers() -> void:
+	if _run_resolver(_resolver.resolve_supers):
+		_continue_supers()
+
+
+func _finish_removal() -> void:
+	if state == State.SUPER_RESOLUTION and not _enter(State.MATCH_REMOVAL):
+		return
+	board_view.clear_highlight()
+	if not _run_resolver(_resolver.finish_removal):
+		return
+	if not _resolver.converted_supers.is_empty():
+		board_view.flash_cells(_resolver.converted_supers,
+				TileView.BODY_COLORS[Tile.AppleColor.PURPLE])
+	score_system.add(_resolver.score_step)
+	_show_score()
+	board_view.animate_removal(_resolver.removed_cells, _after_pause.bind(_fall))
+
+
+func _fall() -> void:
+	assert(not _resolver.has_pending_supers(), "Gravity before the end of a SUPER chain")
+	if not _enter(State.GRAVITY):
+		return
+	_resolver.fall()
+	board_view.animate_falls(_resolver.falls, _continue_with.bind(_spawn))
+
+
+func _spawn() -> void:
+	if not _enter(State.SPAWN):
+		return
+	_resolver.spawn()
+	board_view.animate_spawn(_resolver.spawned_cells, _continue_with.bind(_check_cascade))
+
+
+func _check_cascade() -> void:
+	if not _enter(State.CASCADE_CHECK):
+		return
+	if _resolver.advance():
+		_after_pause(_start_removal)
+	elif _resolver.limit_reached:
+		# The board is not stable: no move, and neither end of the level. Restart recovers.
+		_enter(State.CASCADE_LIMIT)
+	elif score_system.is_target_reached() and not level.endless:
+		_enter(State.LEVEL_COMPLETE)
+	elif _is_dead(board):
+		_enter(State.NO_MOVES)
+	else:
+		_enter(State.READY)
+
+
+## Runs a part of the resolver that sends signals. False if a listener has started over.
+func _run_resolver(part: Callable) -> bool:
+	var run: int = state_machine.run_id
+	part.call()
+	if state_machine.run_id == run:
+		return true
+	_resolver.reset()
+	return false
 
 
 func _after_pause(next_phase: Callable) -> void:
 	if resolve_pause <= 0.0:
-		next_phase.call()
+		_continue_with(next_phase)
 		return
 	_pause_tween = create_tween()
 	_pause_tween.tween_interval(resolve_pause)
-	_pause_tween.tween_callback(next_phase)
+	_pause_tween.tween_callback(_end_pause.bind(next_phase))
 
 
-## The model changes at once; the view then moves the line from the offset to its cells.
+func _end_pause(next_phase: Callable) -> void:
+	_pause_tween = null
+	_continue_with(next_phase)
+
+
+func _continue_with(next_phase: Callable) -> void:
+	_next_phase = next_phase
+	if _phase_loop_runs:
+		return
+	_phase_loop_runs = true
+	while _next_phase.is_valid():
+		var phase: Callable = _next_phase
+		_next_phase = Callable()
+		phase.call()
+	_phase_loop_runs = false
+
+
+## The model changes at once, all moved lines together; the view then moves them from the
+## offset to their cells.
 func _shift_and_animate(steps: int, from_offset: float, duration: float) -> void:
 	MoveSystem.shift_line(board, _move_axis, _move_line, steps)
-	board_view.update_line(_move_axis, _move_line)
-	board_view.animate_line_to_rest(_move_axis, _move_line, from_offset, duration)
+	board_view.update_lines(_move_axis, _move_lines)
+	board_view.animate_lines_to_rest(_move_axis, _move_line, _move_lines, from_offset, duration)
+
+
+## NO MOVES only for a search that tried every shift. A search stopped by its limits says
+## nothing, so the game goes on.
+func _is_dead(checked: BoardModel) -> bool:
+	var result: MoveFinder.Result = MoveFinder.search(checked, 1, move_search_max_shifts, move_search_max_msec)
+	if not result.complete and result.moves.is_empty():
+		push_warning("Game: the search for moves stopped after %d shifts" % result.shifts_tried)
+	return result.is_dead()
+
+
+## Phones: margins that keep buttons and the board out of cutouts and system bars.
+func _fit_safe_area() -> void:
+	SafeArea.apply($Margin, SafeArea.margins(DisplayServer.screen_get_size(),
+			DisplayServer.get_display_safe_area(), get_viewport_rect().size))
+
+
+# ------------------------------------------------------------ DEV: Mechanics Playground
+
+## Starts another level in this session: the level, its SUPER apples, its score.
+func load_level(new_level: LevelConfig) -> void:
+	if new_level == null:
+		return
+	level = new_level
+	_resolver.super_system.enabled_colors = level.supers_enabled
+	score_system.target_score = level.target_score
+	if state == State.LEVEL_CONFIG_ERROR:
+		return
+	restart()
+
+
+## Runs a MechanicsTools tool on a copy of the board, between moves only. The copy takes
+## the place of the board if the tool succeeds; the score stays.
+func run_dev_tool(tool: Callable) -> MechanicsTools.Outcome:
+	if state != State.READY or board == null:
+		return MechanicsTools.Outcome.refused("only between moves")
+	var trial: BoardModel = BoardSerializer.from_data(BoardSerializer.to_data(board))
+	var outcome: MechanicsTools.Outcome = tool.call(trial, _dev_rng)
+	if not outcome.ok:
+		return outcome
+	if not MatchFinder.find_matches(trial).is_empty() or not MoveSystem.has_possible_move(trial):
+		return MechanicsTools.Outcome.refused("the board would not be playable")
+	board.clear()
+	board = trial
+	_clear_preview()
+	board_view.build(board)
+	# Stays until the next gesture, which replaces it with its own preview.
+	board_view.show_highlight(outcome.cells)
+	return outcome
+
+
+func dev_setup_match(color: Tile.AppleColor) -> MechanicsTools.Outcome:
+	return run_dev_tool(func(trial: BoardModel, rng: RandomNumberGenerator) -> MechanicsTools.Outcome:
+		return MechanicsTools.setup_match(trial, color, level.colors, rng))
+
+
+func dev_spawn_super(color: Tile.AppleColor) -> MechanicsTools.Outcome:
+	return run_dev_tool(func(trial: BoardModel, rng: RandomNumberGenerator) -> MechanicsTools.Outcome:
+		return MechanicsTools.spawn_super(trial, color, rng))
+
+
+func dev_clear_debuffs() -> MechanicsTools.Outcome:
+	return run_dev_tool(func(trial: BoardModel, rng: RandomNumberGenerator) -> MechanicsTools.Outcome:
+		return MechanicsTools.clear_debuffs(trial, level.colors, rng))

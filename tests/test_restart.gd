@@ -53,7 +53,7 @@ func _test_wrong_configs() -> void:
 	for change: Array in [["width", 0], ["height", -1], ["width", 2.5], ["height", "6"],
 			["id", null], ["mode", 5], ["target_score", 0], ["colors", []], ["colors", "RED"],
 			["colors", ["PINK"]], ["colors", [1]], ["supers_enabled", ["PINK"]],
-			["supers_enabled", ["RED"]], ["supers_enabled", null]]:
+			["supers_enabled", ["STONE"]], ["supers_enabled", null]]:
 		var data: Dictionary = GOOD.duplicate(true)
 		data[change[0]] = change[1]
 		_check(LevelConfig.parse(JSON.stringify(data), "test") == null, "wrong %s: %s" % change)
@@ -223,10 +223,10 @@ func _wait_for_phase(game: Game, phase: String) -> bool:
 				if game.state == Game.State.ROLLBACK:
 					return true
 			"gaps":
-				if game.state == Game.State.RESOLVING and "." in game.board.to_debug_string():
+				if game.state == Game.State.MATCH_REMOVAL and "." in game.board.to_debug_string():
 					return true
 			"cascade":
-				if game.state == Game.State.RESOLVING and game._resolver.cascade_step == 1:
+				if game.is_resolving() and game._resolver.cascade_step == 1:
 					return true
 		await process_frame
 	return false
@@ -327,6 +327,7 @@ func _create_game(level: LevelConfig = null) -> Game:
 	await process_frame
 	await process_frame
 	game.board_view.snap_duration = 0.0
+	game.board_view.set_resolve_durations(0.0)
 	return game
 
 

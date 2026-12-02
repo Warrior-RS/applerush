@@ -8,4 +8,5 @@ apple = 10
 group_of_4_bonus = 50
 group_of_5_or_more_bonus = 150
 apple_removed_by_super = 15
+debuff_removed = 50
 cascade_factor = 0.5

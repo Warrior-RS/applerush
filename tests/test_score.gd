@@ -16,7 +16,7 @@ var _all_colors: Array[Tile.AppleColor] = []
 
 
 func _initialize() -> void:
-	_all_colors.assign(Tile.AppleColor.values())
+	_all_colors.assign(Tile.AppleColor.values().slice(0, 6))
 	_run()
 
 
@@ -105,15 +105,18 @@ func _test_total() -> void:
 func _test_hud() -> void:
 	var game: Game = await _create_game()
 	_check(game.get_node("%Title").text + " " + game.get_node("%Subtitle").text
-			== "AppleRush Prototype 0.1", "HUD title")
+			== "AppleRush Prototype 0.2", "HUD title")
 	_check(_score_text(game) == "Score: 0 / 1000", "HUD score at start")
 	_check(_state_text(game) == "READY" and not _complete_is_shown(game), "HUD state at start")
 	var shown: Array = []
 	for state: Game.State in Game.State.values():
-		game._set_state(state)
+		# Not a real game: only what the HUD makes of every state.
+		game.state_machine._current = state
+		game.state_machine.changed.emit(state)
 		shown.append(_state_text(game))
-	_check(shown == ["READY", "DRAGGING", "SNAPPING", "ROLLBACK", "RESOLVING", "LEVEL COMPLETE",
-			"NO MOVES"],
+	_check(shown == ["LOADING", "LEVEL CONFIG ERROR", "READY", "DRAGGING", "SNAPPING", "VALIDATING",
+			"ROLLBACK", "MATCH REMOVAL", "SUPER RESOLUTION", "GRAVITY", "SPAWN", "CASCADE CHECK",
+			"LEVEL COMPLETE", "NO MOVES", "CASCADE LIMIT"],
 			"HUD shows every state")
 	var screen: Rect2 = root.get_visible_rect()
 	var fits: bool = true
@@ -130,7 +133,7 @@ func _test_game_score() -> void:
 	var game: Game = await _create_game()
 	var texts: Array = []
 	_start_cascade(game)
-	while game.state == Game.State.RESOLVING:
+	while game.is_resolving():
 		if _score_text(game) not in texts:
 			texts.append(_score_text(game))
 		await process_frame
@@ -156,13 +159,17 @@ func _test_level_complete() -> void:
 	game.state_changed.connect(func(state: Game.State) -> void: states.append(state))
 	_start_cascade(game)
 	var early: bool = false
-	while game.state == Game.State.RESOLVING:
+	while game.is_resolving():
 		early = early or _complete_is_shown(game)
 		await process_frame
 	_check(game.score_system.score == 135 and not early
 			and game.board.to_debug_string() == "\n".join(PackedStringArray(CascadeBoard.FINAL_ROWS)),
 			"the cascade is finished after the target is reached")
-	_check(states == [Game.State.SNAPPING, Game.State.RESOLVING, Game.State.LEVEL_COMPLETE],
+	_check(states == [Game.State.SNAPPING, Game.State.VALIDATING,
+			Game.State.MATCH_REMOVAL, Game.State.GRAVITY, Game.State.SPAWN, Game.State.CASCADE_CHECK,
+			Game.State.MATCH_REMOVAL, Game.State.GRAVITY, Game.State.SPAWN, Game.State.CASCADE_CHECK,
+			Game.State.MATCH_REMOVAL, Game.State.GRAVITY, Game.State.SPAWN, Game.State.CASCADE_CHECK,
+			Game.State.LEVEL_COMPLETE],
 			"then LEVEL_COMPLETE without READY")
 	await process_frame
 	_check(_complete_is_shown(game) and _state_text(game) == "LEVEL COMPLETE"
@@ -205,6 +212,7 @@ func _create_game() -> Game:
 	await process_frame
 	await process_frame
 	game.board_view.snap_duration = 0.0
+	game.board_view.set_resolve_durations(0.0)
 	game.cascade_diagnostics = false
 	return game
 

@@ -1,0 +1,23 @@
+{
+  "id": 9104,
+  "name": "TEST WORM + FREEZE",
+  "mode": "dev",
+  "endless": true,
+  "width": 8,
+  "height": 6,
+  "colors": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE", "BLUE"],
+  "supers_enabled": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE", "BLUE"],
+  "debuffs_enabled": ["FROZEN"],
+  "target_score": 1000,
+  "test_board": {
+    "rows": [
+      "R C L G B G G C",
+      "C L G B G R C L",
+      "L G B E R C L G",
+      "G B E R C L G B",
+      "U~ E R C L G B E",
+      "E R C L G B E R"
+    ],
+    "worms": [{ "id": 1, "source": [2, 1], "target": [5, 4] }]
+  }
+}

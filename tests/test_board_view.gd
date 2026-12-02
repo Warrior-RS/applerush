@@ -30,7 +30,7 @@ func _test_colors_and_marks() -> void:
 			var second: Color = TileView.BODY_COLORS[colors[b]]
 			closest = minf(closest, Vector3(first.r, first.g, first.b).distance_to(
 					Vector3(second.r, second.g, second.b)))
-	_check(TileView.BODY_COLORS.size() == 6, "every color has a body color")
+	_check(TileView.BODY_COLORS.size() == Tile.AppleColor.size(), "every color has a body color")
 	_check(closest > 0.35, "body colors are apart (closest pair %.2f)" % closest)
 
 
@@ -198,7 +198,7 @@ func _create_view(view_size: Vector2) -> BoardView:
 
 func _generated_board() -> BoardModel:
 	var colors: Array[Tile.AppleColor] = []
-	colors.assign(Tile.AppleColor.values())
+	colors.assign(Tile.AppleColor.values().slice(0, 6))
 	var generator: BoardGenerator = BoardGenerator.new()
 	generator.set_seed(5)
 	return generator.generate(8, 6, colors)

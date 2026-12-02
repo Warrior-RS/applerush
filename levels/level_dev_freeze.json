@@ -1,0 +1,12 @@
+{
+  "id": 9002,
+  "mode": "dev",
+  "width": 8,
+  "height": 6,
+  "colors": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE", "BLUE"],
+  "supers_enabled": ["LIME", "BLUE"],
+  "debuffs_enabled": ["FROZEN"],
+  "target_score": 5000,
+  "start": { "frozen": 3 },
+  "spawn": { "frozen_blue": 0.15 }
+}

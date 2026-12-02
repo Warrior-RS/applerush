@@ -1,0 +1,9 @@
+{
+  "id": 9001,
+  "mode": "dev",
+  "width": 9,
+  "height": 7,
+  "colors": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE", "BLUE", "PURPLE", "GOLD"],
+  "supers_enabled": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE", "BLUE", "PURPLE", "GOLD"],
+  "target_score": 100000
+}

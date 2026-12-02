@@ -8,8 +8,12 @@ extends Node
 @onready var _message_label: Label = %MessageLabel
 
 
+## A target of 0 or less: a level that does not end by score.
 func show_score(score: int, target_score: int) -> void:
-	_score_label.text = "Score: %d / %d" % [score, target_score]
+	if target_score <= 0:
+		_score_label.text = "Score: %d  (no target)" % score
+	else:
+		_score_label.text = "Score: %d / %d" % [score, target_score]
 
 
 ## Debug: the phase the game is in.

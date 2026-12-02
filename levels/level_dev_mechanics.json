@@ -1,0 +1,14 @@
+{
+  "id": 9100,
+  "name": "Mechanics Test",
+  "mode": "dev",
+  "endless": true,
+  "width": 8,
+  "height": 6,
+  "colors": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE", "BLUE", "PURPLE", "GOLD"],
+  "supers_enabled": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE", "BLUE", "PURPLE", "GOLD"],
+  "debuffs_enabled": ["FROZEN"],
+  "target_score": 1000,
+  "start": { "frozen": 2 },
+  "spawn": { "frozen_blue": 0.1 }
+}
