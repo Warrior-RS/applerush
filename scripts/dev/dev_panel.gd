@@ -101,6 +101,10 @@ func _build_tools() -> VBoxContainer:
 	tools_grid.add_child(_button("Clear", func() -> void: _show(_game.dev_clear_debuffs())))
 	tools_grid.add_child(_button("Regen", _game.regenerate))
 	tools_grid.add_child(_button("Restart", _game.restart))
+	# The DEV bypass of the level locks; LevelManager ignores it outside debug builds.
+	var bypass: Button = _button("All lvls", _toggle_bypass)
+	bypass.toggle_mode = true
+	tools_grid.add_child(bypass)
 	box.add_child(tools_grid)
 	_set_mode(true)
 	return box
@@ -167,3 +171,10 @@ func _grid(columns: int) -> GridContainer:
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	return grid
+
+
+func _toggle_bypass() -> void:
+	var manager: LevelManager = _game.level_manager
+	manager.dev_bypass = not manager.dev_bypass
+	_buttons["All lvls"].button_pressed = manager.dev_bypass
+	status_label.text = "all levels open (DEV)" if manager.dev_bypass else "level locks as in the game"

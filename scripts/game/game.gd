@@ -7,6 +7,8 @@ extends Control
 ## the phase is not allowed) and the caller must stop.
 
 signal state_changed(state: State)
+## A new board of the level in play: a start, a Restart, another level.
+signal attempt_started
 
 const State = GameStateMachine.State
 
@@ -22,6 +24,12 @@ const State = GameStateMachine.State
 @export var fixed_seed: int = 0
 ## The DEV panel and its information, in debug builds only.
 @export var dev_tools_enabled: bool = true
+## Where the profile is saved. "auto": the player's save, or nothing at all in a test run
+## (see SaveManager.default_path()). "": nothing is saved.
+@export var save_path: String = "auto"
+## The first screen: "menu", "game" (straight into the Continue level), or "auto": the
+## menu in the game, the level in a test run, so that tests begin where they always did.
+@export var start_screen: String = "auto"
 
 # Not an offset: a worm line may be moved by -1, so -1 cannot mean "no preview".
 const NO_PREVIEW: int = MoveRules.UNLIMITED
@@ -44,7 +52,20 @@ var session_seed: int = 0
 var attempt_seed: int = 0
 var dev_panel: DevPanel
 var level_manager: LevelManager
+var save_manager: SaveManager
 var level_select: LevelSelect
+var main_menu: MainMenu
+## Called to leave the application; tests put something harmless here.
+var quit_function: Callable = func() -> void: get_tree().quit()
+
+## The screens of the one scene. MENU and SELECT have no level in play (LEVEL_SELECT);
+## RESULTS is the end of a level (LEVEL_COMPLETE, NO_MOVES, CASCADE_LIMIT).
+enum Screen { MENU, SELECT, GAME, RESULTS, NONE }
+
+const BACK_AGAIN_MSEC: int = 2000
+
+var _outside: Screen = Screen.SELECT
+var _back_pressed_at: int = -BACK_AGAIN_MSEC
 
 var _generator: BoardGenerator = BoardGenerator.new()
 var _dev_rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -85,13 +106,19 @@ func _ready() -> void:
 	_generator.set_seed(session_seed)
 	_resolver.super_system.set_seed(session_seed + 1)
 	_dev_rng.seed = session_seed + 2
+	save_manager = SaveManager.new(SaveManager.default_path() if save_path == "auto" else save_path)
+	save_manager.load_profile()
 	level_manager = LevelManager.new(self)
+	level_manager.progression = save_manager.progression
+	level_manager.level_started.connect(save_manager.set_current_level)
 	_build_level_ui()
+	if not save_manager.recovery.is_empty():
+		hud.show_notice(save_manager.recovery)
 	if dev_tools_enabled and BuildMode.is_dev():
 		dev_panel = DevPanel.new()
 		dev_panel.attach(self)
 	if level == null:
-		level = LevelConfig.load_from_file(level_path if not level_path.is_empty() else LevelCatalog.first_level())
+		level = LevelConfig.load_from_file(level_path if not level_path.is_empty() else _start_level_path())
 	if level == null:
 		_enter(State.LEVEL_CONFIG_ERROR)
 		return
@@ -107,6 +134,13 @@ func _ready() -> void:
 	input_controller.line_rejected.connect(_on_line_rejected)
 	board_view.line_settled.connect(_on_line_settled)
 	restart()
+	if state == State.READY:
+		save_manager.set_current_level(level.id)
+	var first: String = start_screen
+	if first == "auto":
+		first = "game" if SaveManager.is_test_run() else "menu"
+	if first == "menu":
+		show_main_menu()
 
 
 ## Drops everything in progress and starts the level again with a new valid board.
@@ -123,6 +157,7 @@ func restart() -> void:
 	if board != null:
 		board.clear()
 	show_board(new_board)
+	attempt_started.emit()
 
 
 ## A starting board of the level: its fixed test board, or a generated one with the
@@ -172,6 +207,8 @@ func is_resolving() -> bool:
 
 
 func _on_state_changed(new_state: State) -> void:
+	if new_state == State.LEVEL_COMPLETE and level_manager != null:
+		level_manager.complete_current_level()
 	_show_state()
 	state_changed.emit(new_state)
 
@@ -458,7 +495,79 @@ func _fit_safe_area() -> void:
 ## Drops the level in play and shows the list of levels: no board, no move, no animation,
 ## nothing queued. False if there is no level at all.
 func show_level_select() -> bool:
-	return state_machine.restart(_clear_level, State.LEVEL_SELECT)
+	return _go_outside(Screen.SELECT)
+
+
+## The same, with the main menu.
+func show_main_menu() -> bool:
+	return _go_outside(Screen.MENU)
+
+
+func _go_outside(screen_wanted: Screen) -> bool:
+	_outside = screen_wanted
+	var was_outside: bool = state == State.LEVEL_SELECT
+	if not state_machine.restart(_clear_level, State.LEVEL_SELECT):
+		return false
+	if was_outside:
+		# The state stays LEVEL_SELECT, so nothing announces the other screen.
+		_show_state()
+	return true
+
+
+## The screen on view.
+func current_screen() -> Screen:
+	match state:
+		State.LEVEL_SELECT:
+			return _outside
+		State.LEVEL_COMPLETE, State.NO_MOVES, State.CASCADE_LIMIT:
+			return Screen.RESULTS
+		State.LOADING, State.LEVEL_CONFIG_ERROR:
+			return Screen.NONE
+	return Screen.GAME
+
+
+## Continue: the level of SaveManager.continue_level().
+func continue_game() -> bool:
+	return level_manager.load_level(save_manager.continue_level())
+
+
+## Android Back, and Escape on a desktop. One step back, never a second scene:
+##   an open DEV panel or a question closes first;
+##   Level Select goes to the menu; a level or its results go to Level Select;
+##   in the menu (or with no level) the first Back only says how to leave, a second one
+##   within two seconds leaves.
+func handle_back() -> void:
+	if dev_panel != null and dev_panel.tools.visible:
+		dev_panel.toggle()
+		return
+	match current_screen():
+		Screen.SELECT:
+			show_main_menu()
+		Screen.GAME, Screen.RESULTS:
+			level_manager.return_to_level_select()
+		_:
+			if current_screen() == Screen.MENU and main_menu.back():
+				return
+			var now: int = Time.get_ticks_msec()
+			if now - _back_pressed_at < BACK_AGAIN_MSEC:
+				_back_pressed_at = -BACK_AGAIN_MSEC
+				quit_function.call()
+			else:
+				_back_pressed_at = now
+				hud.show_notice("Press Back again to leave", BACK_AGAIN_MSEC / 1000.0)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		# After the notification has gone through the whole tree: Back adds and removes
+		# nodes, and a node added while the tree is being notified is never freed.
+		handle_back.call_deferred()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		handle_back()
+		get_viewport().set_input_as_handled()
 
 
 func _clear_level() -> void:
@@ -479,11 +588,46 @@ func _clear_level() -> void:
 	_show_state()
 
 
+## The level a session starts with: the one in play when the game was closed, if it is
+## still open, otherwise the first open level not completed yet.
+func _start_level_path() -> String:
+	var path: String = LevelCatalog.path_of(save_manager.continue_level())
+	return path if not path.is_empty() else LevelCatalog.first_level()
+
+
+## Forgets the progress, after the player confirmed it. Settings, levels and every project
+## file stay as they are; only the save file is written.
+func reset_progress() -> void:
+	save_manager.reset_progress()
+	level_manager.progression = save_manager.progression
+	if level != null and state != State.LEVEL_SELECT:
+		save_manager.set_current_level(level.id)
+	_show_level_actions()
+	if main_menu.visible:
+		main_menu.open(_continue_text(), save_manager.settings)
+		main_menu.show_settings()
+
+
+func _continue_text() -> String:
+	var id: int = save_manager.continue_level()
+	var path: String = LevelCatalog.path_of(id)
+	var target: LevelConfig = LevelConfig.load_from_file(path) if not path.is_empty() else null
+	return "Continue: %s" % (target.name if target != null else "Level %d" % id)
+
+
 func _build_level_ui() -> void:
 	level_select = LevelSelect.new()
 	level_select.level_chosen.connect(func(level_id: int) -> void: level_manager.load_level(level_id))
+	level_select.back_pressed.connect(show_main_menu)
 	add_child(level_select)
 	move_child(level_select, hud.get_index())
+	main_menu = MainMenu.new()
+	main_menu.continue_pressed.connect(continue_game)
+	main_menu.level_select_pressed.connect(show_level_select)
+	main_menu.reset_confirmed.connect(reset_progress)
+	main_menu.setting_changed.connect(func(key: String, value: Variant) -> void: save_manager.set_setting(key, value))
+	add_child(main_menu)
+	move_child(main_menu, hud.get_index())
 	# No signals of Regenerate come along with the copy.
 	var levels_button: Button = regenerate_button.duplicate(0)
 	levels_button.name = "LevelsButton"
@@ -500,19 +644,30 @@ func _show_level_actions() -> void:
 	var actions: Array = []
 	match state:
 		State.LEVEL_COMPLETE:
+			var id: int = level_manager.current_level_id()
+			# Under the message, which stays "LEVEL COMPLETE": the score, the best, the end.
+			var lines: PackedStringArray = []
+			if level_manager.progression.has_level(id):
+				lines.append("score %d   best %d" % [score_system.score, level_manager.progression.best_score(id)])
 			if level_manager.has_next_level():
 				actions.append(["Next level", func() -> void: level_manager.load_next_level()])
-			else:
-				hud.show_message("LEVEL COMPLETE
-the last level")
+			elif level_manager.next_level_id() == LevelCatalog.NO_LEVEL:
+				lines.append("the last level")
+			hud.show_detail("\n".join(lines))
+			actions.append(["Restart", func() -> void: level_manager.restart_current_level()])
 			actions.append(["Levels", func() -> void: level_manager.return_to_level_select()])
 		State.NO_MOVES:
 			actions.append(["Retry", func() -> void: level_manager.restart_current_level()])
 			actions.append(["Levels", func() -> void: level_manager.return_to_level_select()])
 	hud.show_actions(actions)
-	level_select.visible = state == State.LEVEL_SELECT
+	var screen_now: Screen = current_screen()
+	var opening_menu: bool = screen_now == Screen.MENU and not main_menu.visible
+	level_select.visible = screen_now == Screen.SELECT
+	main_menu.visible = screen_now == Screen.MENU
 	if level_select.visible:
-		level_select.show_levels(LevelCatalog.entries(level_manager.catalog_path), level_manager.completed)
+		level_select.show_levels(LevelCatalog.entries(level_manager.catalog_path), level_manager)
+	if opening_menu:
+		main_menu.open(_continue_text(), save_manager.settings)
 	hud.show_level(level.name if level != null and state != State.LEVEL_SELECT else "")
 
 
@@ -536,6 +691,7 @@ func load_level(new_level: LevelConfig) -> bool:
 	if board != null:
 		board.clear()
 	show_board(new_board)
+	attempt_started.emit()
 	return true
 
 
