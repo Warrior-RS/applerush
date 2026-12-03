@@ -1,15 +1,20 @@
 {
   "schema_version": 2,
   "level_id": 4,
-  "name": "Level 4: Beige",
+  "name": "Level 4: BROWN SUPER",
   "mode": "tutorial",
   "board": { "width": 8, "height": 6 },
   "colors": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE"],
-  "target_score": 1900,
-  "random": { "seed": 0 },
-  "supers_enabled": ["LIME", "BEIGE"],
-  "debuffs": {
-    "stone": { "initial": 3, "spawn_rate": 0.02 }
-  },
-  "tutorial": { "enabled": true, "text": "BEIGE SUPER removes every stone.", "introduces": ["SUPER_BEIGE"] }
+  "target_score": 3800,
+  "random": { "seed": 4 },
+  "supers_enabled": ["LIME", "BROWN"],
+  "tutorial": {
+    "enabled": true,
+    "text": "BROWN groups of four make a BROWN SUPER, which clears a row.",
+    "introduces": ["SUPER_BROWN"],
+    "steps": [
+      {"id": "l4_create", "text": "Four or more BROWN apples make a BROWN SUPER apple.", "done": "super_created", "pointer": "super_create", "color": "BROWN"},
+      {"id": "l4_use", "after": "l4_create", "text": "Match the BROWN SUPER: it clears its whole row.", "done": "super_activated", "pointer": "super_use", "color": "BROWN"}
+    ]
+  }
 }

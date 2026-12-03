@@ -1,16 +1,23 @@
 {
   "schema_version": 2,
   "level_id": 6,
-  "name": "Level 6: Worm",
+  "name": "Level 6: Stones",
   "mode": "tutorial",
   "board": { "width": 8, "height": 6 },
   "colors": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE"],
-  "target_score": 2500,
-  "random": { "seed": 0 },
-  "supers_enabled": ["LIME", "BEIGE", "BROWN"],
+  "target_score": 5600,
+  "random": { "seed": 2 },
+  "supers_enabled": ["LIME", "BROWN", "BEIGE"],
   "debuffs": {
-    "stone": { "initial": 2, "spawn_rate": 0.02 },
-    "worm": { "initial": 1, "spawn_rate": 0 }
+    "stone": { "initial": 4, "spawn_rate": 0.02 }
   },
-  "tutorial": { "enabled": true, "text": "A worm makes two lines move together.", "introduces": ["WORM"] }
+  "tutorial": {
+    "enabled": true,
+    "text": "Stones never match and split groups. BEIGE SUPER removes them.",
+    "introduces": ["STONE", "SUPER_BEIGE"],
+    "steps": [
+      {"id": "l6_stone", "text": "Grey stones never match, and they split groups: apples on both sides of a stone do not join. Only SUPER effects remove stones.", "done": "valid_move", "pointer": "stones"},
+      {"id": "l6_beige", "after": "l6_stone", "text": "Four or more BEIGE apples make a BEIGE SUPER: when it works, every stone on the board goes.", "done": "super_created", "pointer": "super_create", "color": "BEIGE"}
+    ]
+  }
 }

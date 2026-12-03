@@ -1,16 +1,22 @@
 {
   "schema_version": 2,
   "level_id": 8,
-  "name": "Level 8: Cyan",
+  "name": "Level 8: Worm",
   "mode": "tutorial",
   "board": { "width": 8, "height": 6 },
-  "colors": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE"],
-  "target_score": 3100,
-  "random": { "seed": 0 },
-  "supers_enabled": ["LIME", "BEIGE", "BROWN", "GREEN", "CYAN"],
+  "colors": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE", "BLUE"],
+  "target_score": 6000,
+  "random": { "seed": 21 },
+  "supers_enabled": ["LIME", "BROWN", "BEIGE"],
   "debuffs": {
-    "stone": { "initial": 2, "spawn_rate": 0.02 },
     "worm": { "initial": 1, "spawn_rate": 0 }
   },
-  "tutorial": { "enabled": true, "text": "CYAN SUPER matches any color.", "introduces": ["SUPER_CYAN"] }
+  "tutorial": {
+    "enabled": true,
+    "text": "A worm joins two lines: they move together.",
+    "introduces": ["WORM"],
+    "steps": [
+      {"id": "l8_worm", "text": "A worm joins two lines: drag either of them and both move, the same way. Its ends never go over the edge.", "done": "joined_move", "pointer": "worms"}
+    ]
+  }
 }

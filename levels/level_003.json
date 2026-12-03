@@ -1,15 +1,20 @@
 {
   "schema_version": 2,
   "level_id": 3,
-  "name": "Level 3: Stone",
+  "name": "Level 3: LIME SUPER",
   "mode": "tutorial",
   "board": { "width": 8, "height": 6 },
   "colors": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE"],
-  "target_score": 1600,
-  "random": { "seed": 0 },
+  "target_score": 3400,
+  "random": { "seed": 5 },
   "supers_enabled": ["LIME"],
-  "debuffs": {
-    "stone": { "initial": 3, "spawn_rate": 0.02 }
-  },
-  "tutorial": { "enabled": true, "text": "Stones never match and break groups.", "introduces": ["STONE"] }
+  "tutorial": {
+    "enabled": true,
+    "text": "Four or more LIME apples make a LIME SUPER.",
+    "introduces": ["SUPER_LIME"],
+    "steps": [
+      {"id": "l3_create", "text": "A group of four or more LIME apples leaves a LIME SUPER apple behind.", "done": "super_created", "pointer": "super_create", "color": "LIME"},
+      {"id": "l3_use", "after": "l3_create", "text": "Match the LIME SUPER with two LIME apples: it clears its whole column.", "done": "super_activated", "pointer": "super_use", "color": "LIME"}
+    ]
+  }
 }

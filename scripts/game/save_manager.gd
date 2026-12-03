@@ -39,6 +39,8 @@ var progression: ProgressionModel
 var settings: Dictionary = DEFAULT_SETTINGS.duplicate()
 ## The level that was in play at the last save; NO_LEVEL if none.
 var current_level: int = LevelCatalog.NO_LEVEL
+## The tutorial steps the player has done, by id.
+var tutorial_done: Dictionary[String, bool] = {}
 ## What loading had to do, or "".
 var recovery: String = ""
 ## False after a newer save was found: it must not be overwritten.
@@ -70,6 +72,7 @@ func load_profile() -> void:
 	_use_progression(ProgressionModel.new(_level_ids))
 	settings = DEFAULT_SETTINGS.duplicate()
 	current_level = LevelCatalog.NO_LEVEL
+	tutorial_done.clear()
 	if path.is_empty():
 		return
 	if not FileAccess.file_exists(path):
@@ -134,6 +137,7 @@ func to_data() -> Dictionary:
 		"highest_unlocked_level": highest_unlocked_level(),
 		"recommended_level": recommended_level(),
 		"settings": settings.duplicate(),
+		"tutorial": {"done": tutorial_done.keys()},
 	}
 
 
@@ -185,10 +189,30 @@ func set_setting(key: String, value: Variant) -> bool:
 	return true
 
 
-## A new progress: only the first level open. Settings stay. Only the save file is written.
+## A new progress: only the first level open, the tutorial from the beginning. Settings
+## stay. Only the save file is written.
 func reset_progress() -> void:
 	_use_progression(ProgressionModel.new(_level_ids))
 	current_level = LevelCatalog.NO_LEVEL
+	tutorial_done.clear()
+	save()
+
+
+func is_tutorial_done(step_id: String) -> bool:
+	return tutorial_done.has(step_id)
+
+
+## Records a tutorial step as done and saves.
+func mark_tutorial_done(step_id: String) -> void:
+	if tutorial_done.has(step_id):
+		return
+	tutorial_done[step_id] = true
+	save()
+
+
+## Replay tutorial: every step shows again; progress stays.
+func reset_tutorial() -> void:
+	tutorial_done.clear()
 	save()
 
 
@@ -220,6 +244,15 @@ func _read(data: Dictionary) -> Array[String]:
 			settings[key] = float(stored[key]) if DEFAULT_SETTINGS[key] is float else stored[key]
 		else:
 			repairs.append("settings.%s" % key)
+	# Added in 0.3.6 without a new version: a save without it has done no tutorial step.
+	var tutorial: Variant = data.get("tutorial", {})
+	var done: Variant = tutorial.get("done", []) if tutorial is Dictionary else null
+	if done is Array:
+		for id: Variant in done:
+			if id is String:
+				tutorial_done[id] = true
+	else:
+		repairs.append("tutorial")
 	return repairs
 
 

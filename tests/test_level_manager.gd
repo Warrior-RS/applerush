@@ -73,7 +73,9 @@ func _test_restart_every_level() -> void:
 		game.level_manager.level_started.connect(func(level_id: int) -> void: started.append(level_id), CONNECT_ONE_SHOT)
 		var ok: bool = game.level_manager.restart_current_level()
 		ok = ok and scored and game.state == S.READY and game.level.id == id and game.score_system.score == 0
-		ok = ok and game.attempt_seed != seed_before and started == [id]
+		# 0.3.6: Levels 2-4 have a fixed seed for their lesson: the same start every time.
+		var seeded: int = game.level.random_seed
+		ok = ok and (game.attempt_seed != seed_before if seeded == 0 else game.attempt_seed == seeded) and started == [id]
 		ok = ok and MatchFinder.find_matches(game.board).is_empty() and _view_is_board(game)
 		if not ok:
 			wrong.append(id)

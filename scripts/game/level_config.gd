@@ -15,6 +15,17 @@ const MIN_SIZE: int = 3
 const MAX_SIZE: int = 12
 const MIN_COLORS: int = 3
 const MAX_TARGET_SCORE: int = 10000000
+## What ends a tutorial step: a move that makes a group, a move that goes back, a group
+## that is not a straight line, a new SUPER, a SUPER at work, a SUPER set off by another,
+## a try at moving a line that may not move, a move of lines joined by a worm, a try at
+## moving joined lines that ice holds.
+const TUTORIAL_ACTIONS: Array[String] = ["valid_move", "rollback", "shape_group", "super_created",
+		"super_activated", "chain", "line_rejected", "joined_move", "joined_rejected"]
+## What a step points at on the board: the first possible move, a move that makes a group of
+## another shape, a move that makes a SUPER, a move that uses one; or the stones, the ice,
+## the ends of worms, the ice in lines joined by worms (with those ends).
+const TUTORIAL_POINTERS: Array[String] = ["none", "hint", "shape", "super_create", "super_use",
+		"stones", "ice", "worms", "joined_ice"]
 ## What a tutorial may introduce.
 const TUTORIAL_TOPICS: Array[String] = ["SUPER_RED", "SUPER_CYAN", "SUPER_LIME", "SUPER_GREEN",
 		"SUPER_BROWN", "SUPER_BEIGE", "SUPER_BLUE", "SUPER_PURPLE", "SUPER_GOLD", "FREEZE", "STONE", "WORM"]
@@ -40,7 +51,7 @@ var start_worms: int = 0
 var stone_spawn_rate: float = 0.0
 ## 0: every start is a new random board; otherwise every start of the level is the same.
 var random_seed: int = 0
-## Data for the tutorial screens of later versions; the game does not use it yet.
+## The tutorial of the level: its steps, see TutorialController.
 var tutorial: Dictionary = {}
 ## A fixed starting board for dev levels, see BoardSerializer; empty in real ones.
 var test_board: Dictionary = {}
@@ -235,7 +246,7 @@ func _read_debuffs_v2(debuffs: Variant) -> String:
 func _read_tutorial(entry: Variant) -> String:
 	if not entry is Dictionary:
 		return "\"tutorial\" must be an object"
-	var problem: String = _check_keys(entry, ["enabled", "text", "introduces"], "tutorial.")
+	var problem: String = _check_keys(entry, ["enabled", "text", "introduces", "steps"], "tutorial.")
 	if not problem.is_empty():
 		return problem
 	if not entry.get("enabled", false) is bool:
@@ -245,7 +256,44 @@ func _read_tutorial(entry: Variant) -> String:
 	var topics: Variant = entry.get("introduces", [])
 	if not topics is Array or topics.any(func(t: Variant) -> bool: return not t is String or t not in TUTORIAL_TOPICS):
 		return "\"tutorial.introduces\" must be a list of %s" % [TUTORIAL_TOPICS]
+	var steps: Variant = entry.get("steps", [])
+	if not steps is Array:
+		return "\"tutorial.steps\" must be a list"
+	var ids: Dictionary = {}
+	for i: int in steps.size():
+		problem = _check_step(steps[i], "tutorial.steps[%d]." % i, ids)
+		if not problem.is_empty():
+			return problem
 	tutorial = entry.duplicate(true)
+	return ""
+
+
+## A tutorial step: what to say, what to point at, which action of the player ends it.
+##     {"id": "l1_drag", "text": "...", "done": "valid_move", "pointer": "hint"}
+## optional "color" for the SUPER actions, "after" for a step that waits for another.
+func _check_step(step: Variant, path: String, ids: Dictionary) -> String:
+	if not step is Dictionary:
+		return "\"%s\" must be an object" % path.trim_suffix(".")
+	var problem: String = _check_keys(step, ["id", "text", "done", "pointer", "color", "after"], path)
+	if not problem.is_empty():
+		return problem
+	var id: Variant = step.get("id")
+	if not id is String or id.is_empty() or ids.has(id):
+		return "\"%sid\" must be a text, different for every step" % path
+	if not step.get("text") is String or step.text.strip_edges().is_empty():
+		return "\"%stext\" must be a text that is not empty" % path
+	if step.get("done") not in TUTORIAL_ACTIONS:
+		return "\"%sdone\" must be one of %s" % [path, TUTORIAL_ACTIONS]
+	if step.get("pointer", "none") not in TUTORIAL_POINTERS:
+		return "\"%spointer\" must be one of %s" % [path, TUTORIAL_POINTERS]
+	if step.has("color"):
+		if not step.color is String or not Tile.AppleColor.has(step.color):
+			return "\"%scolor\" must be a color" % path
+		if Tile.AppleColor[step.color] not in supers_enabled:
+			return "\"%scolor\": SUPER %s is not enabled in this level" % [path, step.color]
+	if step.has("after") and not ids.has(step.after):
+		return "\"%safter\" must be the id of an earlier step" % path
+	ids[id] = true
 	return ""
 
 
@@ -390,3 +438,8 @@ func _check_test_board(data: Variant, path: String) -> String:
 		return "\"%s\" has a ready-made group or no possible move" % path
 	test_board = data
 	return ""
+
+
+## The tutorial steps of the level, in order; empty without a tutorial.
+func tutorial_steps() -> Array:
+	return tutorial.get("steps", []) if tutorial.get("enabled", false) else []

@@ -252,6 +252,9 @@ func _test_game_view() -> void:
 
 func _create_game() -> Game:
 	var game: Game = load("res://scenes/main.tscn").instantiate()
+	# 0.3.6: Level 1 has no SUPER any more (owner's decision); the SUPER rules are tested on
+	# the level of Prototype 0.1, given here in its old format.
+	game.level = LevelConfig.parse('{"id": 1, "mode": "prototype", "width": 8, "height": 6, "colors": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE"], "supers_enabled": ["LIME"], "target_score": 1000}', "level of 0.1")
 	root.add_child(game)
 	await process_frame
 	await process_frame

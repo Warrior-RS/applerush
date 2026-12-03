@@ -54,11 +54,14 @@ func _test_old_level_1() -> void:
 	var old: LevelConfig = LevelConfig.parse(OLD_LEVEL_1, "0.1")
 	var now: LevelConfig = LevelConfig.load_from_file("res://levels/level_001.json")
 	var same: bool = old != null and now != null
-	for field: String in ["id", "mode", "width", "height", "colors", "supers_enabled", "target_score",
+	# 0.3.8: the target was tuned; 0.3.6: no SUPER. The rest is as in 0.1.
+	for field: String in ["id", "mode", "width", "height", "colors",
 			"start_frozen", "frozen_blue_chance", "start_stones", "start_worms", "stone_spawn_rate",
 			"random_seed", "endless", "test_board"]:
 		same = same and old.get(field) == now.get(field)
-	_check(same and old.schema_version == 1 and now.schema_version == 2,
+	# 0.3.6: Level 1 has no SUPER any more (owner's decision); all else is as in 0.1.
+	_check(same and old.schema_version == 1 and now.schema_version == 2 and old.supers_enabled.size() == 1 and now.supers_enabled.is_empty()
+			and old.target_score == 1000 and now.target_score == 1800,
 			"the Level 1 file of 0.1 loads as it is, and gives the same level as level_001.json in schema 2")
 
 
@@ -344,8 +347,8 @@ func _test_bad_config_in_game() -> void:
 func _test_production_game() -> void:
 	BuildMode.force(false)
 	var game: Game = await _create_game(null)
-	# Restart, Regenerate, Levels and the state; no DEV button.
-	var production: bool = game.dev_panel == null and game.restart_button.get_parent().get_child_count() == 4
+	# Restart, Regenerate, Levels, the state and the tutorial box; no DEV button.
+	var production: bool = game.dev_panel == null and game.restart_button.get_parent().get_child_count() == 5
 	game.free()
 	BuildMode.force(true)
 	game = await _create_game(null)

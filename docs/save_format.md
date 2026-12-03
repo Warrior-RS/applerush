@@ -18,14 +18,16 @@
   "current_level": 2,
   "highest_unlocked_level": 2,
   "recommended_level": 2,
-  "settings": { "show_hints": true, "sound_volume": 1.0, "music_volume": 1.0 }
+  "settings": { "show_hints": true, "sound_volume": 1.0, "music_volume": 1.0 },
+  "tutorial": { "done": ["l1_drag", "l1_back"] }
 }
 ```
 
 - `progression` — `ProgressionModel.to_data()`: состояние каждого уровня по `level_id` (`LOCKED`, `UNLOCKED`, `COMPLETED`), лучший счёт, попытки.
 - `current_level` — уровень, который был в игре при последнем сохранении. Continue и новая сессия ведут на него, если он открыт и не пройден; иначе на `recommended_level` (первый открытый непройденный, а когда пройдены все — последний).
 - `highest_unlocked_level`, `recommended_level` — вычисляются при записи, для удобства; при чтении берутся из `progression`.
-- `settings` — только ключи `DEFAULT_SETTINGS`: `show_hints` (true/false), `sound_volume` и `music_volume` (0…1).
+- `settings` — только ключи `DEFAULT_SETTINGS`: `show_hints` (true/false, включает обучение), `sound_volume` и `music_volume` (0…1).
+- `tutorial.done` — id пройденных шагов обучения (0.3.6). Поле добавлено без новой версии: в файле без него пройденных шагов нет.
 - **Что не хранится:** ссылки на узлы, `Tile.id`, поле. Незавершённый уровень после перезапуска начинается заново.
 
 ## Когда пишется

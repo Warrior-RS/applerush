@@ -335,15 +335,15 @@ func _test_endless() -> void:
 
 func _test_normal_level_untouched() -> void:
 	var game: Game = await _create_game("")
-	var normal: bool = game.level.name == "Level 1" and not game.level.endless and game.level.target_score == 1000
-	normal = normal and game._resolver.super_system.enabled_colors == ([C.LIME] as Array[Tile.AppleColor])
+	var normal: bool = game.level.name == "Level 1: First moves" and not game.level.endless and game.level.target_score == 1800
+	normal = normal and game._resolver.super_system.enabled_colors == ([] as Array[Tile.AppleColor])
 	normal = normal and game.level.colors.size() == 6 and game.level.test_board.is_empty()
-	_check(normal and game.hud._score_label.text == "Score: 0 / 1000", "a normal start is level 1 of 0.1: LIME only, 1000 to win")
+	_check(normal and game.hud._score_label.text == "Score: 0 / 1800", "a normal start is Level 1: 8x6, 6 colors, no SUPER (0.3.6), 1800 to win (0.3.8)")
 	game.dev_panel.press("Mechanics")
 	var mechanics: bool = game.level.endless and game._resolver.super_system.enabled_colors.size() == 9
 	game.dev_panel.press("Normal")
-	_check(mechanics and not game.level.endless and game._resolver.super_system.enabled_colors == ([C.LIME] as Array[Tile.AppleColor])
-			and game.score_system.target_score == 1000, "Mechanics and back: level 1 is the same again")
+	_check(mechanics and not game.level.endless and game._resolver.super_system.enabled_colors == ([] as Array[Tile.AppleColor])
+			and game.score_system.target_score == 1800, "Mechanics and back: level 1 is the same again")
 	game.score_system.target_score = 30
 	await _stabilize(game)
 	var completed: Array = [false]
@@ -359,10 +359,10 @@ func _test_normal_level_untouched() -> void:
 			"colors": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE"], "supers_enabled": ["LIME"], "target_score": 1000}), "0.1")
 	var now: LevelConfig = LevelConfig.load_from_file("res://levels/level_001.json")
 	_check(now.schema_version == 2 and old.schema_version == 1 and now.id == old.id and now.width == old.width
-			and now.height == old.height and now.colors == old.colors and now.supers_enabled == old.supers_enabled
-			and now.target_score == old.target_score and now.mode == old.mode and now.random_seed == 0
+			and now.height == old.height and now.colors == old.colors and now.supers_enabled.is_empty()
+			and now.target_score == 1800 and now.mode == old.mode and now.random_seed == 0
 			and now.start_frozen == 0 and now.start_stones == 0 and now.start_worms == 0 and not now.endless,
-			"level_001.json gives the level of 0.1")
+			"level_001.json gives the level of 0.1, without its SUPER since 0.3.6")
 	game.free()
 
 

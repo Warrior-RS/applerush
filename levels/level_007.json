@@ -1,16 +1,23 @@
 {
   "schema_version": 2,
   "level_id": 7,
-  "name": "Level 7: Green",
+  "name": "Level 7: Ice",
   "mode": "tutorial",
   "board": { "width": 8, "height": 6 },
-  "colors": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE"],
-  "target_score": 2800,
-  "random": { "seed": 0 },
-  "supers_enabled": ["LIME", "BEIGE", "BROWN", "GREEN"],
+  "colors": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE", "BLUE"],
+  "target_score": 5800,
+  "random": { "seed": 4 },
+  "supers_enabled": ["LIME", "BROWN", "BEIGE"],
   "debuffs": {
-    "stone": { "initial": 2, "spawn_rate": 0.02 },
-    "worm": { "initial": 2, "spawn_rate": 0 }
+    "freeze": { "initial": 3, "spawn_rate": 0.08 }
   },
-  "tutorial": { "enabled": true, "text": "GREEN SUPER removes every worm.", "introduces": ["SUPER_GREEN"] }
+  "tutorial": {
+    "enabled": true,
+    "text": "Ice on a BLUE apple holds its row and its column.",
+    "introduces": ["FREEZE"],
+    "steps": [
+      {"id": "l7_ice", "text": "Ice on a BLUE apple holds its row and its column. Try to drag one of them.", "done": "line_rejected", "pointer": "ice"},
+      {"id": "l7_free", "after": "l7_ice", "text": "Move a free line instead. A group with the frozen apple takes the ice away.", "done": "valid_move", "pointer": "hint"}
+    ]
+  }
 }

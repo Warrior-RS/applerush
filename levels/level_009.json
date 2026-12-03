@@ -1,17 +1,23 @@
 {
   "schema_version": 2,
   "level_id": 9,
-  "name": "Level 9: Ice",
+  "name": "Level 9: Worm and ice",
   "mode": "tutorial",
   "board": { "width": 8, "height": 6 },
   "colors": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE", "BLUE"],
-  "target_score": 3400,
-  "random": { "seed": 0 },
-  "supers_enabled": ["LIME", "BEIGE", "BROWN", "GREEN", "CYAN"],
+  "target_score": 6400,
+  "random": { "seed": 6 },
+  "supers_enabled": ["LIME", "BROWN", "BEIGE"],
   "debuffs": {
-    "freeze": { "initial": 2, "spawn_rate": 0.1 },
-    "stone": { "initial": 2, "spawn_rate": 0.02 },
+    "freeze": { "initial": 2, "spawn_rate": 0.06 },
     "worm": { "initial": 1, "spawn_rate": 0 }
   },
-  "tutorial": { "enabled": true, "text": "Ice holds its row and column.", "introduces": ["FREEZE"] }
+  "tutorial": {
+    "enabled": true,
+    "text": "Ice in one joined line holds every line joined to it.",
+    "introduces": [],
+    "steps": [
+      {"id": "l9_both", "text": "Ice in one of the joined lines holds all of them, whichever you drag. Try it.", "done": "joined_rejected", "pointer": "joined_ice"}
+    ]
+  }
 }

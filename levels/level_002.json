@@ -1,12 +1,19 @@
 {
   "schema_version": 2,
   "level_id": 2,
-  "name": "Level 2: Lime",
+  "name": "Level 2: Shapes",
   "mode": "tutorial",
   "board": { "width": 8, "height": 6 },
   "colors": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE"],
-  "target_score": 1300,
-  "random": { "seed": 0 },
-  "supers_enabled": ["LIME"],
-  "tutorial": { "enabled": true, "text": "LIME SUPER clears its column.", "introduces": ["SUPER_LIME"] }
+  "target_score": 2800,
+  "random": { "seed": 2 },
+  "supers_enabled": [],
+  "tutorial": {
+    "enabled": true,
+    "text": "Any connected shape of three or more counts.",
+    "introduces": [],
+    "steps": [
+      {"id": "l2_shapes", "text": "Apples of one color that touch side by side count in any shape: a line, an L, a square, a snake. Corners touching diagonally do not.", "done": "shape_group", "pointer": "shape"}
+    ]
+  }
 }

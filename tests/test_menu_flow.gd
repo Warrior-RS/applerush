@@ -60,8 +60,8 @@ func _test_continue_rule() -> void:
 func _test_fresh_profile() -> void:
 	var game: Game = await _create_game()
 	var menu: bool = game.current_screen() == SCREEN.MENU and game.main_menu.visible and game.state == S.LEVEL_SELECT
-	menu = menu and game.board_view._tile_views.is_empty() and game.main_menu.get_continue_text() == "Continue: Level 1"
-	game.main_menu.press("Continue: Level 1")
+	menu = menu and game.board_view._tile_views.is_empty() and game.main_menu.get_continue_text() == "Continue: Level 1: First moves"
+	game.main_menu.press("Continue: Level 1: First moves")
 	_check(menu and game.current_screen() == SCREEN.GAME and game.level.id == 1 and game.state == S.READY
 			and not game.main_menu.visible, "a fresh profile opens on the menu; Continue starts Level 1")
 	game.free()
@@ -90,7 +90,7 @@ func _test_cards() -> void:
 
 func _test_results() -> void:
 	var game: Game = await _create_game()
-	game.main_menu.press("Continue: Level 1")
+	game.main_menu.press("Continue: Level 1: First moves")
 	_complete(game)
 	var actions: Array[String] = game.hud.get_action_texts()
 	var detail: String = game.hud._detail_label.text
@@ -150,7 +150,7 @@ func _test_back_other_screens() -> void:
 	game.propagate_notification(BACK)
 	await process_frame
 	var from_select: bool = game.current_screen() == SCREEN.MENU
-	game.main_menu.press("Continue: Level 1")
+	game.main_menu.press("Continue: Level 1: First moves")
 	_press(game, Vector2i(0, 0))
 	_move(game, Vector2i(0, 0), Vector2(1.3, 0))
 	var dragging: bool = game.state == S.DRAGGING
@@ -186,7 +186,7 @@ func _test_navigation_does_not_grow() -> void:
 		game.hud.press_action("Restart")
 		game.handle_back()
 		game.handle_back()
-		game.main_menu.press("Continue: Level 2" if game.level_manager.progression.can_play(2) else "Continue: Level 1")
+		game.main_menu.press("Continue: Level 2" if game.level_manager.progression.can_play(2) else "Continue: Level 1: First moves")
 		game.handle_back()
 		game.handle_back()
 		await process_frame
@@ -209,13 +209,13 @@ func _test_settings_and_save() -> void:
 	game.main_menu.set_slider("sound_volume", 0.35)
 	game.main_menu._hints.button_pressed = false
 	game.main_menu.press("Back")
-	game.main_menu.press("Continue: Level 1")
+	game.main_menu.press("Continue: Level 1: First moves")
 	_complete(game)
 	game.hud.press_action("Next level")
 	game.free()
 	game = await _create_game("menu", path)
 	var saved: bool = is_equal_approx(game.save_manager.settings.sound_volume, 0.35) and game.save_manager.settings.show_hints == false
-	saved = saved and game.main_menu.get_continue_text() == "Continue: Level 2: Lime"
+	saved = saved and game.main_menu.get_continue_text() == "Continue: Level 2: Shapes"
 	game.main_menu.press("Settings")
 	saved = saved and is_equal_approx(game.main_menu._sound.value, 0.35) and not game.main_menu._hints.button_pressed
 	game.free()

@@ -18,6 +18,7 @@ var natural: bool = true
 
 var _game: Game
 var _mode_buttons: Array[Button] = []
+var _stats_dialog: AcceptDialog
 var _buttons: Dictionary[String, Button] = {}
 
 
@@ -105,6 +106,7 @@ func _build_tools() -> VBoxContainer:
 	var bypass: Button = _button("All lvls", _toggle_bypass)
 	bypass.toggle_mode = true
 	tools_grid.add_child(bypass)
+	tools_grid.add_child(_button("Stats", show_stats))
 	box.add_child(tools_grid)
 	_set_mode(true)
 	return box
@@ -178,3 +180,47 @@ func _toggle_bypass() -> void:
 	manager.dev_bypass = not manager.dev_bypass
 	_buttons["All lvls"].button_pressed = manager.dev_bypass
 	status_label.text = "all levels open (DEV)" if manager.dev_bypass else "level locks as in the game"
+
+
+## The playtest summary of levels 1-10, with Copy, Export and Clear.
+func show_stats() -> void:
+	var stats: PlaytestStats = _game.playtest_stats
+	if stats == null:
+		status_label.text = "playtest statistics are off"
+		return
+	if _stats_dialog == null:
+		_stats_dialog = AcceptDialog.new()
+		_stats_dialog.title = "Playtest"
+		_stats_dialog.add_button("Copy", false, "copy")
+		_stats_dialog.add_button("Export", false, "export")
+		_stats_dialog.add_button("Clear", false, "clear")
+		_stats_dialog.custom_action.connect(_stats_action)
+		var label: Label = Label.new()
+		label.name = "Summary"
+		label.add_theme_font_size_override("font_size", 22)
+		_stats_dialog.add_child(label)
+		_game.add_child(_stats_dialog)
+	(_stats_dialog.get_node("Summary") as Label).text = stats.summary_text(_level_ids())
+	_stats_dialog.popup_centered(Vector2i(1700, 760))
+
+
+func _stats_action(action: StringName) -> void:
+	var stats: PlaytestStats = _game.playtest_stats
+	match action:
+		"copy":
+			DisplayServer.clipboard_set(stats.summary_text(_level_ids()))
+			status_label.text = "summary copied"
+		"export":
+			var written: String = stats.export_summary(_level_ids())
+			status_label.text = "written to %s" % ProjectSettings.globalize_path(written) if not written.is_empty() else "no file to write"
+		"clear":
+			stats.clear()
+			(_stats_dialog.get_node("Summary") as Label).text = stats.summary_text(_level_ids())
+			status_label.text = "statistics cleared"
+
+
+func _level_ids() -> Array[int]:
+	var ids: Array[int] = []
+	for entry: Dictionary in LevelCatalog.entries():
+		ids.append(entry.level_id)
+	return ids

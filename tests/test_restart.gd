@@ -38,11 +38,13 @@ func _run() -> void:
 func _test_level_001() -> void:
 	var level: LevelConfig = LevelConfig.load_from_file("res://levels/level_001.json")
 	_check(level != null and level.id == 1 and level.mode == "prototype", "level_001 id and mode")
-	_check(level.width == 8 and level.height == 6 and level.target_score == 1000,
+	# 0.3.8: the target of Level 1 was tuned (docs/balance_0.3.8.md).
+	_check(level.width == 8 and level.height == 6 and level.target_score == 1800,
 			"level_001 size and target")
 	_check(level.colors == [Tile.AppleColor.RED, Tile.AppleColor.CYAN, Tile.AppleColor.LIME,
 			Tile.AppleColor.GREEN, Tile.AppleColor.BROWN, Tile.AppleColor.BEIGE]
-			and level.supers_enabled == [Tile.AppleColor.LIME], "level_001 colors and SUPER")
+			# 0.3.6: Level 1 teaches moves only; the first SUPER comes on Level 3 (owner's decision).
+			and level.supers_enabled.is_empty(), "level_001 colors and no SUPER")
 
 
 func _test_wrong_configs() -> void:

@@ -1,17 +1,24 @@
 {
   "schema_version": 2,
   "level_id": 10,
-  "name": "Level 10: Blue",
+  "name": "Level 10: Exam",
   "mode": "tutorial",
   "board": { "width": 8, "height": 6 },
   "colors": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE", "BLUE"],
-  "target_score": 3700,
+  "target_score": 6600,
   "random": { "seed": 0 },
-  "supers_enabled": ["LIME", "BEIGE", "BROWN", "GREEN", "CYAN", "BLUE"],
+  "supers_enabled": ["LIME", "BROWN", "BEIGE"],
   "debuffs": {
-    "freeze": { "initial": 2, "spawn_rate": 0.1 },
-    "stone": { "initial": 2, "spawn_rate": 0.02 },
+    "freeze": { "initial": 2, "spawn_rate": 0.05 },
+    "stone": { "initial": 3, "spawn_rate": 0.02 },
     "worm": { "initial": 1, "spawn_rate": 0 }
   },
-  "tutorial": { "enabled": true, "text": "BLUE SUPER removes every blue apple, frozen too.", "introduces": ["SUPER_BLUE"] }
+  "tutorial": {
+    "enabled": true,
+    "text": "Stones, ice and a worm together.",
+    "introduces": [],
+    "steps": [
+      {"id": "l10_exam", "text": "The last level of the mini-campaign: stones, ice and a worm together. Reach the target to finish.", "done": "valid_move", "pointer": "none"}
+    ]
+  }
 }

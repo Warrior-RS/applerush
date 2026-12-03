@@ -1,11 +1,20 @@
 {
   "schema_version": 2,
   "level_id": 1,
-  "name": "Level 1",
+  "name": "Level 1: First moves",
   "mode": "prototype",
   "board": { "width": 8, "height": 6 },
   "colors": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE"],
-  "target_score": 1000,
+  "target_score": 1800,
   "random": { "seed": 0 },
-  "supers_enabled": ["LIME"]
+  "supers_enabled": [],
+  "tutorial": {
+    "enabled": true,
+    "text": "Drag rows and columns to line up three apples.",
+    "introduces": [],
+    "steps": [
+      {"id": "l1_drag", "text": "Drag a row sideways or a column up or down. When 3 or more apples of one color touch, they go away.", "done": "valid_move", "pointer": "hint"},
+      {"id": "l1_back", "after": "l1_drag", "text": "A move that makes no group slides back by itself. Try one, or simply play on.", "done": "rollback", "pointer": "none"}
+    ]
+  }
 }

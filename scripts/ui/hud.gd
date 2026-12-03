@@ -2,6 +2,9 @@ class_name Hud
 extends Node
 ## Shows what it is told in the labels of the main scene. Knows no game rules.
 
+## "Got it" under a tutorial text.
+signal tutorial_dismissed
+
 const ACTION_FONT_SIZE: int = 44
 const ACTION_HEIGHT: int = 104
 
@@ -16,6 +19,10 @@ var _level_label: Label
 var _detail_label: Label
 var _notice: Label
 var _notice_run: int = 0
+## The tutorial text in the left panel, with its button.
+var _tutorial: ScrollContainer
+var _tutorial_label: Label
+var _got_it: Button
 
 
 func _ready() -> void:
@@ -42,6 +49,34 @@ func _ready() -> void:
 	_level_label.add_theme_font_size_override("font_size", 32)
 	var subtitle: Label = %Subtitle
 	subtitle.add_sibling(_level_label)
+	# In the space the left panel has left, scrolling if the text is long: the panel must
+	# never grow taller than the screen.
+	_tutorial = ScrollContainer.new()
+	_tutorial.name = "Tutorial"
+	_tutorial.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_tutorial.custom_minimum_size.y = 120
+	_tutorial.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_tutorial.visible = false
+	var tutorial_column: VBoxContainer = VBoxContainer.new()
+	tutorial_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tutorial_column.add_theme_constant_override("separation", 12)
+	_tutorial.add_child(tutorial_column)
+	_tutorial_label = Label.new()
+	_tutorial_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tutorial_label.custom_minimum_size.x = 280
+	_tutorial_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tutorial_label.add_theme_font_size_override("font_size", 24)
+	_tutorial_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.6))
+	tutorial_column.add_child(_tutorial_label)
+	_got_it = Button.new()
+	_got_it.text = "Got it"
+	_got_it.focus_mode = Control.FOCUS_NONE
+	_got_it.custom_minimum_size.y = 64
+	_got_it.add_theme_font_size_override("font_size", 26)
+	_got_it.pressed.connect(func() -> void: tutorial_dismissed.emit())
+	tutorial_column.add_child(_got_it)
+	var state_label: Label = %StateLabel
+	state_label.add_sibling(_tutorial)
 
 
 func show_score(score: int, target_score: int) -> void:
@@ -128,6 +163,26 @@ func show_notice(text: String, seconds: float = 8.0) -> void:
 
 func get_notice() -> String:
 	return _notice.text if _notice != null and _notice.visible else ""
+
+
+## The tutorial text in the left panel. Returns true if it was not shown before.
+func show_tutorial(text: String) -> bool:
+	var was_hidden: bool = not _tutorial.visible
+	_tutorial_label.text = text
+	_tutorial.visible = true
+	return was_hidden
+
+
+func hide_tutorial() -> void:
+	_tutorial.visible = false
+
+
+func press_got_it() -> void:
+	_got_it.pressed.emit()
+
+
+func get_tutorial_text() -> String:
+	return _tutorial_label.text if _tutorial.visible else ""
 
 
 ## The name of the level in the top bar; "" hides it.

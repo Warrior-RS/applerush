@@ -223,7 +223,7 @@ func _test_contents() -> void:
 	var keys: Array = data.keys()
 	keys.sort()
 	_check(keys == ["current_level", "highest_unlocked_level", "progression", "recommended_level", "save_version",
-			"saved_at", "settings"] and not text.contains("Tile") and not text.contains("Node")
+			"saved_at", "settings", "tutorial"] and not text.contains("Tile") and not text.contains("Node")
 			and not text.contains("tile_id") and not text.contains("rows"),
 			"the save holds data only: no nodes, no tile IDs, no board")
 

@@ -31,8 +31,8 @@ func _test_preset() -> void:
 	_check(preset.get_value("preset.0.options", "package/unique_name") == "com.example.applerush"
 			and preset.get_value("preset.0.options", "package/signed") == true
 			and preset.get_value("preset.0.options", "version/name") == BuildInfo.VERSION
-			and preset.get_value("preset.0.options", "version/code") == 7,
-			"the package ID of 0.1, signed (debug key), version %s / 7" % BuildInfo.VERSION)
+			and preset.get_value("preset.0.options", "version/code") == 10,
+			"the package ID of 0.1, signed (debug key), version %s / 10" % BuildInfo.VERSION)
 	_check(preset.get_value("preset.0.options", "architectures/arm64-v8a") == true
 			and preset.get_value("preset.0.options", "screen/immersive_mode") == true, "arm64 and full screen")
 

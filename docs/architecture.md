@@ -253,3 +253,24 @@ CASCADE_CHECK -> MATCH_REMOVAL | READY | LEVEL_COMPLETE | NO_MOVES | CASCADE_LIM
   - GAME и RESULTS ведут в SELECT, уровень бросается;
   - в MENU первый Back показывает «Press Back again to leave», второй в течение 2 с закрывает приложение (`Game.quit_function`).
 - **DEV.** DEV-панель и кнопка «All lvls» существуют только при `BuildMode.is_dev()`.
+
+## Обучение (0.3.6)
+
+Шаги обучения описаны в JSON уровня; `TutorialController` их показывает. Подробности — в `docs/levels_1_5.md`. Пройденные шаги хранит `SaveManager.tutorial_done`. Обучение не меняет правила и не блокирует ходы.
+
+## Уровни 6–10 (0.3.7)
+
+- Подробности — в `docs/levels_6_10.md`.
+- В обучении появились наблюдаемые действия `line_rejected`, `joined_move`, `joined_rejected` и подсветка `stones`, `ice`, `worms`, `joined_ice`.
+- Это только наблюдение за игрой: правила и управление не меняются.
+
+## Статистика прохождений (0.3.8)
+
+`PlaytestStats` (только debug-сборка) записывает каждую попытку в `user://playtest_stats.json`, отдельно от сохранения игрока, без сети. Записываются уровень, исход, ходы, откаты, счёт, цель, каскады, SUPER и время.
+
+- Сводка, копирование и экспорт — DEV → «Stats».
+- В тестовом запуске статистика по умолчанию выключена (`Game.playtest_stats_mode = "auto"`).
+- Бот для предварительного баланса — `tests/playtest_bot.gd`.
+- Результаты и изменения целей — `docs/balance_0.3.8.md`.
+
+Seed уровня (`random.seed`) теперь фиксирует только стартовое поле; новые яблоки и выборы SUPER идут из потока сессии.

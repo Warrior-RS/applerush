@@ -44,7 +44,7 @@
 | `board.width`, `board.height` | да | целое 3…12 | размер поля |
 | `colors` | да | 3…9 разных цветов из RED, CYAN, LIME, GREEN, BROWN, BEIGE, BLUE, PURPLE, GOLD | цвета яблок |
 | `target_score` | да | целое 1…10 000 000 | цель по очкам |
-| `random.seed` | нет | целое 0…2³¹−1; по умолчанию 0 | 0 — каждая попытка получает новый seed (виден в DEV как `seed`); иначе каждая попытка уровня одинакова. Seed попытки, вписанный сюда, повторяет эту попытку |
+| `random.seed` | нет | целое 0…2³¹−1; по умолчанию 0 | 0 — каждая попытка получает новое стартовое поле (seed виден в DEV); иначе стартовое поле уровня всегда одно и то же. Продолжение (новые яблоки, выборы SUPER) всегда идёт из потока сессии (0.3.8) |
 | `supers_enabled` | да | список разных цветов из `colors`, может быть пустым | цвета, группы 4+ которых создают SUPER |
 | `debuffs.freeze.initial` | нет | целое 0…клетки/4 | сколько синих заморожено на старте |
 | `debuffs.freeze.spawn_rate` | нет | 0…1 | шанс, что новое синее яблоко придёт замороженным |
@@ -93,3 +93,21 @@
 - `level_id` в каталоге должен совпадать с `level_id` в файле уровня, каждый номер встречается один раз.
 - Пути — в `res://levels/` или `user://`.
 - `dev_levels` — кнопки DEV-панели (только debug-сборка).
+
+## tutorial.steps (0.3.6)
+
+```json
+"tutorial": {
+  "enabled": true, "text": "...", "introduces": ["SUPER_LIME"],
+  "steps": [
+    { "id": "l3_create", "text": "...", "done": "super_created", "pointer": "super_create", "color": "LIME" },
+    { "id": "l3_use", "after": "l3_create", "text": "...", "done": "super_activated", "pointer": "super_use", "color": "LIME" }
+  ]
+}
+```
+
+- `id` — текст, у каждого шага свой (по нему шаг запоминается в сохранении).
+- `done` — что завершает шаг: `valid_move`, `rollback`, `shape_group`, `super_created`, `super_activated`, `chain`, `line_rejected` (попытка сдвинуть закрытую линию), `joined_move` (ход связанных линий), `joined_rejected` (попытка сдвинуть связанные линии со льдом).
+- `pointer` — на что показать: `none`, `hint`, `shape`, `super_create`, `super_use`, `stones`, `ice`, `worms`, `joined_ice`.
+- `color` — для действий SUPER; SUPER этого цвета должен быть в `supers_enabled`.
+- `after` — id более раннего шага, который должен быть пройден.

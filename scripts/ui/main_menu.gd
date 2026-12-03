@@ -8,6 +8,8 @@ signal continue_pressed
 signal level_select_pressed
 signal reset_confirmed
 signal setting_changed(key: String, value: Variant)
+## Every tutorial step shows again.
+signal replay_tutorial_pressed
 
 const BUTTON_SIZE: Vector2 = Vector2(560, 120)
 
@@ -54,6 +56,7 @@ func _init() -> void:
 	_settings.add_child(_hints)
 	_sound = _slider("Sound", "sound_volume")
 	_music = _slider("Music", "music_volume")
+	_settings.add_child(_button("Replay tutorial", func() -> void: replay_tutorial_pressed.emit()))
 	_reset = _button("Reset progress", _ask_reset)
 	_settings.add_child(_reset)
 	_confirm = HBoxContainer.new()

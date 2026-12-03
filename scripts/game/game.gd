@@ -30,6 +30,14 @@ const State = GameStateMachine.State
 ## The first screen: "menu", "game" (straight into the Continue level), or "auto": the
 ## menu in the game, the level in a test run, so that tests begin where they always did.
 @export var start_screen: String = "auto"
+## The tutorial steps of the levels: "on", "off", or "auto": on in the game, off in a test
+## run, so that the tests of the rules see the board without the tutorial's light.
+@export var tutorial_enabled: String = "auto"
+## Local playtest statistics (PlaytestStats): "on", "off", or "auto": on in debug builds of
+## the game, never in a production build, off in a test run unless asked.
+@export var playtest_stats_mode: String = "auto"
+## Where the statistics go; "auto" is PlaytestStats.default_path().
+@export var playtest_stats_path: String = "auto"
 
 # Not an offset: a worm line may be moved by -1, so -1 cannot mean "no preview".
 const NO_PREVIEW: int = MoveRules.UNLIMITED
@@ -53,6 +61,8 @@ var attempt_seed: int = 0
 var dev_panel: DevPanel
 var level_manager: LevelManager
 var save_manager: SaveManager
+var tutorial: TutorialController
+var playtest_stats: PlaytestStats
 var level_select: LevelSelect
 var main_menu: MainMenu
 ## Called to leave the application; tests put something harmless here.
@@ -111,6 +121,13 @@ func _ready() -> void:
 	level_manager = LevelManager.new(self)
 	level_manager.progression = save_manager.progression
 	level_manager.level_started.connect(save_manager.set_current_level)
+	var stats_wanted: bool = playtest_stats_mode == "on" or (playtest_stats_mode == "auto" and not SaveManager.is_test_run())
+	if stats_wanted and BuildMode.is_dev():
+		playtest_stats = PlaytestStats.new(self,
+				PlaytestStats.default_path() if playtest_stats_path == "auto" else playtest_stats_path)
+	if tutorial_enabled == "on" or (tutorial_enabled == "auto" and not SaveManager.is_test_run()):
+		tutorial = TutorialController.new(self)
+		hud.tutorial_dismissed.connect(tutorial.dismiss)
 	_build_level_ui()
 	if not save_manager.recovery.is_empty():
 		hud.show_notice(save_manager.recovery)
@@ -167,13 +184,22 @@ func restart() -> void:
 func _create_board(from: LevelConfig) -> BoardModel:
 	_generator.frozen_blue_chance = from.frozen_blue_chance
 	_generator.stone_spawn_rate = from.stone_spawn_rate
-	attempt_seed = from.random_seed if from.random_seed != 0 else _generator.next_seed()
+	# What comes after the start (new apples, SUPER choices) always follows the session; a
+	# level seed fixes only the starting board, so that a lesson has its move but a level
+	# cannot be won by remembering one big cascade.
+	var continuation: int = _generator.next_seed()
+	attempt_seed = from.random_seed if from.random_seed != 0 else continuation
 	_generator.set_seed(attempt_seed)
-	_resolver.super_system.set_seed(attempt_seed + 1)
+	var start: BoardModel
 	if not from.test_board.is_empty():
-		return BoardSerializer.from_data(from.test_board)
-	return _generator.generate(from.width, from.height, from.colors, from.start_frozen,
-			from.start_stones, from.start_worms)
+		start = BoardSerializer.from_data(from.test_board)
+	else:
+		start = _generator.generate(from.width, from.height, from.colors, from.start_frozen,
+				from.start_stones, from.start_worms)
+	if from.random_seed != 0:
+		_generator.set_seed(continuation)
+	_resolver.super_system.set_seed(continuation + 1)
+	return start
 
 
 ## Debug button. A new board always means a new start.
@@ -625,6 +651,9 @@ func _build_level_ui() -> void:
 	main_menu.continue_pressed.connect(continue_game)
 	main_menu.level_select_pressed.connect(show_level_select)
 	main_menu.reset_confirmed.connect(reset_progress)
+	main_menu.replay_tutorial_pressed.connect(func() -> void:
+		save_manager.reset_tutorial()
+		hud.show_notice("The tutorial will show again", 3.0))
 	main_menu.setting_changed.connect(func(key: String, value: Variant) -> void: save_manager.set_setting(key, value))
 	add_child(main_menu)
 	move_child(main_menu, hud.get_index())
@@ -652,7 +681,7 @@ func _show_level_actions() -> void:
 			if level_manager.has_next_level():
 				actions.append(["Next level", func() -> void: level_manager.load_next_level()])
 			elif level_manager.next_level_id() == LevelCatalog.NO_LEVEL:
-				lines.append("the last level")
+				lines.append("mini-campaign complete: the last level")
 			hud.show_detail("\n".join(lines))
 			actions.append(["Restart", func() -> void: level_manager.restart_current_level()])
 			actions.append(["Levels", func() -> void: level_manager.return_to_level_select()])
