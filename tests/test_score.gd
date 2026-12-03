@@ -116,7 +116,7 @@ func _test_hud() -> void:
 		shown.append(_state_text(game))
 	_check(shown == ["LOADING", "LEVEL CONFIG ERROR", "READY", "DRAGGING", "SNAPPING", "VALIDATING",
 			"ROLLBACK", "MATCH REMOVAL", "SUPER RESOLUTION", "GRAVITY", "SPAWN", "CASCADE CHECK",
-			"LEVEL COMPLETE", "NO MOVES", "CASCADE LIMIT"],
+			"LEVEL COMPLETE", "NO MOVES", "CASCADE LIMIT", "LEVEL SELECT"],
 			"HUD shows every state")
 	var screen: Rect2 = root.get_visible_rect()
 	var fits: bool = true

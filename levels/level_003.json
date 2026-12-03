@@ -1,0 +1,15 @@
+{
+  "schema_version": 2,
+  "level_id": 3,
+  "name": "Level 3: Stone",
+  "mode": "tutorial",
+  "board": { "width": 8, "height": 6 },
+  "colors": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE"],
+  "target_score": 1600,
+  "random": { "seed": 0 },
+  "supers_enabled": ["LIME"],
+  "debuffs": {
+    "stone": { "initial": 3, "spawn_rate": 0.02 }
+  },
+  "tutorial": { "enabled": true, "text": "Stones never match and break groups.", "introduces": ["STONE"] }
+}

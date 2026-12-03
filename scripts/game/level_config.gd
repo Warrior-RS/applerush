@@ -1,11 +1,27 @@
 class_name LevelConfig
 extends RefCounted
-## Settings of one level, read from a JSON file in res://levels/.
+## Settings of one level, read from a JSON file in res://levels/. The only source of the
+## parameters of a level: the game code has no values of its own for them and no branch for
+## a particular level. The format is described in docs/level_schema.md.
+##
+## schema_version 2 is the format of the levels. A file without schema_version is the old
+## format of 0.1 and 0.2 and is still read, by the rules it had then.
 
-## Debuffs that a level may have.
+const SCHEMA_VERSION: int = 2
+## Debuffs that a level may have (old format).
 const SUPPORTED_DEBUFFS: Array[String] = ["FROZEN"]
+const MODES: Array[String] = ["prototype", "tutorial", "standard", "dev"]
+const MIN_SIZE: int = 3
+const MAX_SIZE: int = 12
+const MIN_COLORS: int = 3
+const MAX_TARGET_SCORE: int = 10000000
+## What a tutorial may introduce.
+const TUTORIAL_TOPICS: Array[String] = ["SUPER_RED", "SUPER_CYAN", "SUPER_LIME", "SUPER_GREEN",
+		"SUPER_BROWN", "SUPER_BEIGE", "SUPER_BLUE", "SUPER_PURPLE", "SUPER_GOLD", "FREEZE", "STONE", "WORM"]
 
+var schema_version: int = SCHEMA_VERSION
 var id: int
+## "prototype", "tutorial", "standard" or "dev".
 var mode: String
 var width: int
 var height: int
@@ -17,12 +33,25 @@ var debuffs_enabled: Array[String] = []
 var start_frozen: int = 0
 ## Chance that a new BLUE apple comes frozen.
 var frozen_blue_chance: float = 0.0
+## Stones and worms at the start.
+var start_stones: int = 0
+var start_worms: int = 0
+## Chance that a new tile is a stone.
+var stone_spawn_rate: float = 0.0
+## 0: every start is a new random board; otherwise every start of the level is the same.
+var random_seed: int = 0
+## Data for the tutorial screens of later versions; the game does not use it yet.
+var tutorial: Dictionary = {}
 ## A fixed starting board for dev levels, see BoardSerializer; empty in real ones.
 var test_board: Dictionary = {}
-## Shown in the DEV panel; "name" may be missing.
+## Shown in the DEV panel and the HUD.
 var name: String = ""
 ## Dev levels only: the level never ends by score, LEVEL_COMPLETE is not decided.
 var endless: bool = false
+
+
+func is_dev_only() -> bool:
+	return mode == "dev"
 
 
 ## Returns null and reports an error if the file is missing or wrong.
@@ -34,6 +63,7 @@ static func load_from_file(path: String) -> LevelConfig:
 
 
 ## Returns null and reports an error if the text is wrong. source is only for messages.
+## A dev-only level is refused in a production build.
 static func parse(text: String, source: String) -> LevelConfig:
 	var json: JSON = JSON.new()
 	if json.parse(text) != OK:
@@ -44,15 +74,230 @@ static func parse(text: String, source: String) -> LevelConfig:
 		push_error("LevelConfig: %s must be an object" % source)
 		return null
 	var level: LevelConfig = LevelConfig.new()
-	var problem: String = level._read(json.data)
+	var problem: String = level.read(json.data)
+	if problem.is_empty() and level.is_dev_only() and not BuildMode.is_dev():
+		problem = "a dev-only level, not loaded in a production build"
 	if not problem.is_empty():
 		push_error("LevelConfig: %s: %s" % [source, problem])
 		return null
 	return level
 
 
-## Returns what is wrong, or an empty string.
-func _read(data: Dictionary) -> String:
+## Fills the level from parsed JSON. Returns what is wrong, or an empty string.
+func read(data: Dictionary) -> String:
+	if not data.has("schema_version"):
+		return _read_v1(data)
+	var version: Variant = data["schema_version"]
+	if not _is_whole(version):
+		return "\"schema_version\" must be a whole number, not %s" % _text(version)
+	if int(version) != SCHEMA_VERSION:
+		return "\"schema_version\" %s is not supported, only %d" % [_text(version), SCHEMA_VERSION]
+	return _read_v2(data)
+
+
+# ------------------------------------------------------------ schema_version 2
+
+const V2_KEYS: Array[String] = ["schema_version", "level_id", "name", "mode", "board", "colors",
+		"target_score", "random", "supers_enabled", "debuffs", "tutorial", "dev"]
+const V2_REQUIRED: Array[String] = ["schema_version", "level_id", "mode", "board", "colors",
+		"target_score", "supers_enabled"]
+
+
+func _read_v2(data: Dictionary) -> String:
+	var problem: String = _check_keys(data, V2_KEYS, "")
+	if not problem.is_empty():
+		return problem
+	for key: String in V2_REQUIRED:
+		if not data.has(key):
+			return "\"%s\" is missing" % key
+	problem = _whole(data, "level_id", 1, 1 << 30)
+	if not problem.is_empty():
+		return problem
+	id = int(data["level_id"])
+	if not data["mode"] is String or data["mode"] not in MODES:
+		return "\"mode\" must be one of %s" % [MODES]
+	mode = data["mode"]
+	var level_name: Variant = data.get("name", "Level %d" % id)
+	if not level_name is String or level_name.strip_edges().is_empty():
+		return "\"name\" must be a text that is not empty"
+	name = level_name
+	problem = _read_board(data["board"])
+	if problem.is_empty():
+		problem = _read_colors(data)
+	if problem.is_empty():
+		problem = _whole(data, "target_score", 1, MAX_TARGET_SCORE)
+	if not problem.is_empty():
+		return problem
+	target_score = int(data["target_score"])
+	problem = _read_random(data.get("random", {}))
+	if problem.is_empty():
+		problem = _read_debuffs_v2(data.get("debuffs", {}))
+	if problem.is_empty():
+		problem = _read_tutorial(data.get("tutorial", {}))
+	if problem.is_empty():
+		problem = _read_dev(data)
+	return problem
+
+
+func _read_board(board: Variant) -> String:
+	if not board is Dictionary:
+		return "\"board\" must be an object with \"width\" and \"height\""
+	var problem: String = _check_keys(board, ["width", "height"], "board.")
+	for key: String in ["width", "height"]:
+		if problem.is_empty() and not board.has(key):
+			problem = "\"board.%s\" is missing" % key
+		if problem.is_empty():
+			problem = _whole(board, key, MIN_SIZE, MAX_SIZE, "board.")
+	if not problem.is_empty():
+		return problem
+	width = int(board["width"])
+	height = int(board["height"])
+	return ""
+
+
+func _read_colors(data: Dictionary) -> String:
+	for key: String in ["colors", "supers_enabled"]:
+		if not data[key] is Array:
+			return "\"%s\" must be a list of colors" % key
+		var seen: Dictionary = {}
+		for color_name: Variant in data[key]:
+			if not color_name is String or not Tile.AppleColor.has(color_name):
+				return "unknown color in \"%s\": %s; colors are %s" % [key, color_name, Tile.AppleColor.keys()]
+			if seen.has(color_name):
+				return "\"%s\" has %s twice" % [key, color_name]
+			seen[color_name] = true
+	if data["colors"].size() < MIN_COLORS:
+		return "\"colors\" must have at least %d colors" % MIN_COLORS
+	for color_name: String in data["colors"]:
+		colors.append(Tile.AppleColor[color_name])
+	for color_name: String in data["supers_enabled"]:
+		var color: Tile.AppleColor = Tile.AppleColor[color_name]
+		if color not in colors:
+			return "SUPER %s is enabled, but %s is not in \"colors\"" % [color_name, color_name]
+		supers_enabled.append(color)
+	return ""
+
+
+func _read_random(random: Variant) -> String:
+	if not random is Dictionary:
+		return "\"random\" must be an object"
+	var problem: String = _check_keys(random, ["seed"], "random.")
+	if problem.is_empty() and random.has("seed"):
+		problem = _whole(random, "seed", 0, (1 << 31) - 1, "random.")
+	if problem.is_empty():
+		random_seed = int(random.get("seed", 0))
+	return problem
+
+
+func _read_debuffs_v2(debuffs: Variant) -> String:
+	if not debuffs is Dictionary:
+		return "\"debuffs\" must be an object"
+	var problem: String = _check_keys(debuffs, ["freeze", "stone", "worm"], "debuffs.")
+	if not problem.is_empty():
+		return problem
+	var cells: int = width * height
+	var values: Dictionary = {}
+	for kind: String in ["freeze", "stone", "worm"]:
+		var entry: Variant = debuffs.get(kind, {})
+		var path: String = "debuffs.%s." % kind
+		if not entry is Dictionary:
+			return "\"debuffs.%s\" must be an object" % kind
+		problem = _check_keys(entry, ["initial", "spawn_rate"], path)
+		if problem.is_empty() and entry.has("initial"):
+			problem = _whole(entry, "initial", 0, int(cells / (8.0 if kind == "worm" else 4.0)), path)
+		if problem.is_empty() and entry.has("spawn_rate"):
+			var rate: Variant = entry["spawn_rate"]
+			if not (rate is float or rate is int) or rate < 0.0 or rate > 1.0:
+				problem = "\"%sspawn_rate\" must be a number from 0 to 1" % path
+		if not problem.is_empty():
+			return problem
+		values[kind] = [int(entry.get("initial", 0)), float(entry.get("spawn_rate", 0.0))]
+	if values.worm[1] > 0.0:
+		return "\"debuffs.worm.spawn_rate\" is not supported yet and must be 0"
+	start_frozen = values.freeze[0]
+	frozen_blue_chance = values.freeze[1]
+	start_stones = values.stone[0]
+	stone_spawn_rate = values.stone[1]
+	start_worms = values.worm[0]
+	if (start_frozen > 0 or frozen_blue_chance > 0.0) and Tile.AppleColor.BLUE not in colors:
+		return "only BLUE apples can be frozen, and BLUE is not in \"colors\""
+	if start_worms > 0 and colors == ([Tile.AppleColor.BLUE] as Array[Tile.AppleColor]):
+		return "worms cannot be on BLUE apples, and there are no others"
+	if start_frozen > 0 or frozen_blue_chance > 0.0:
+		debuffs_enabled.append("FROZEN")
+	if start_stones > 0 or stone_spawn_rate > 0.0:
+		debuffs_enabled.append("STONE")
+	if start_worms > 0:
+		debuffs_enabled.append("WORM")
+	return ""
+
+
+func _read_tutorial(entry: Variant) -> String:
+	if not entry is Dictionary:
+		return "\"tutorial\" must be an object"
+	var problem: String = _check_keys(entry, ["enabled", "text", "introduces"], "tutorial.")
+	if not problem.is_empty():
+		return problem
+	if not entry.get("enabled", false) is bool:
+		return "\"tutorial.enabled\" must be true or false"
+	if not entry.get("text", "") is String:
+		return "\"tutorial.text\" must be a text"
+	var topics: Variant = entry.get("introduces", [])
+	if not topics is Array or topics.any(func(t: Variant) -> bool: return not t is String or t not in TUTORIAL_TOPICS):
+		return "\"tutorial.introduces\" must be a list of %s" % [TUTORIAL_TOPICS]
+	tutorial = entry.duplicate(true)
+	return ""
+
+
+## "dev" belongs only to dev-only levels.
+func _read_dev(data: Dictionary) -> String:
+	if not data.has("dev"):
+		return ""
+	if not is_dev_only():
+		return "\"dev\" is only for levels with \"mode\": \"dev\""
+	var dev: Variant = data["dev"]
+	if not dev is Dictionary:
+		return "\"dev\" must be an object"
+	var problem: String = _check_keys(dev, ["endless", "test_board"], "dev.")
+	if not problem.is_empty():
+		return problem
+	if not dev.get("endless", false) is bool:
+		return "\"dev.endless\" must be true or false"
+	endless = dev.get("endless", false)
+	if dev.has("test_board"):
+		return _check_test_board(dev["test_board"], "dev.test_board")
+	return ""
+
+
+func _check_keys(data: Dictionary, known: Array, path: String) -> String:
+	for key: Variant in data:
+		if not key in known:
+			return "unknown field \"%s%s\"; known: %s" % [path, key, known]
+	return ""
+
+
+## A value as it was written in the file: 13, not 13.0; "8" with its quotes.
+static func _text(value: Variant) -> String:
+	return str(int(value)) if _is_whole(value) else JSON.stringify(value)
+
+
+static func _is_whole(value: Variant) -> bool:
+	return (value is float or value is int) and value == int(value)
+
+
+func _whole(data: Dictionary, key: String, low: int, high: int, path: String = "") -> String:
+	var value: Variant = data[key]
+	if not _is_whole(value) or value < low or value > high:
+		return "\"%s%s\" must be a whole number from %d to %d, not %s" % [path, key, low, high, _text(value)]
+	return ""
+
+
+# ------------------------------------------------------------ the old format
+
+## The old format, without "schema_version": read as in 0.2, so that its files and
+## tests keep working. Returns what is wrong, or an empty string.
+func _read_v1(data: Dictionary) -> String:
+	schema_version = 1
 	for key: String in ["id", "width", "height", "target_score"]:
 		var value: Variant = data.get(key)
 		if not (value is float or value is int) or value != int(value) or value < 1:
@@ -130,14 +375,18 @@ func _read_test_board(data: Dictionary) -> String:
 		return ""
 	if mode != "dev":
 		return "\"test_board\" is only for the mode \"dev\""
-	var board: BoardModel = BoardSerializer.from_data(data["test_board"])
+	return _check_test_board(data["test_board"], "test_board")
+
+
+func _check_test_board(data: Variant, path: String) -> String:
+	var board: BoardModel = BoardSerializer.from_data(data)
 	if board == null:
-		return "wrong \"test_board\""
+		return "wrong \"%s\"" % path
 	if board.get_width() != width or board.get_height() != height:
-		return "\"test_board\" is not %dx%d" % [width, height]
+		return "\"%s\" is not %dx%d" % [path, width, height]
 	if BoardModel.EMPTY_SYMBOL in board.to_debug_string():
-		return "\"test_board\" has empty cells"
+		return "\"%s\" has empty cells" % path
 	if not MatchFinder.find_matches(board).is_empty() or not MoveSystem.has_possible_move(board):
-		return "\"test_board\" has a ready-made group or no possible move"
-	test_board = data["test_board"]
+		return "\"%s\" has a ready-made group or no possible move" % path
+	test_board = data
 	return ""

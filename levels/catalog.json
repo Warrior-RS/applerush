@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "levels": [
+    { "level_id": 1, "path": "res://levels/level_001.json" },
+    { "level_id": 2, "path": "res://levels/level_002.json" },
+    { "level_id": 3, "path": "res://levels/level_003.json" },
+    { "level_id": 4, "path": "res://levels/level_004.json" },
+    { "level_id": 5, "path": "res://levels/level_005.json" },
+    { "level_id": 6, "path": "res://levels/level_006.json" },
+    { "level_id": 7, "path": "res://levels/level_007.json" },
+    { "level_id": 8, "path": "res://levels/level_008.json" },
+    { "level_id": 9, "path": "res://levels/level_009.json" },
+    { "level_id": 10, "path": "res://levels/level_010.json" }
+  ],
+  "dev_levels": [
+    { "label": "Normal", "path": "res://levels/level_001.json" },
+    { "label": "Mechanics", "path": "res://levels/level_dev_mechanics.json" },
+    { "label": "Freeze", "path": "res://levels/level_test_freeze.json" },
+    { "label": "Stone", "path": "res://levels/level_test_stone.json" },
+    { "label": "Worm", "path": "res://levels/level_test_worm.json" },
+    { "label": "Worm+Ice", "path": "res://levels/level_test_worm_freeze.json" }
+  ]
+}

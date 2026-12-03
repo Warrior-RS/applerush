@@ -31,6 +31,8 @@ enum State {
 	## The protection against endless cascades stopped them: the board still has groups.
 	## Nothing is decided and no move is taken; only Restart leads out.
 	CASCADE_LIMIT,
+	## The list of levels; no board in play. Entered and left only by restart().
+	LEVEL_SELECT,
 }
 
 ## Every allowed change, except restart(), which leads to READY from anywhere the level
@@ -56,6 +58,7 @@ const TRANSITIONS: Dictionary = {
 	State.LEVEL_COMPLETE: [],
 	State.NO_MOVES: [],
 	State.CASCADE_LIMIT: [],
+	State.LEVEL_SELECT: [],
 }
 const INPUT_STATES: Array[State] = [State.READY, State.DRAGGING]
 const RESOLVING_STATES: Array[State] = [
@@ -96,18 +99,20 @@ func go(to: State) -> bool:
 	return true
 
 
-## Back to READY. Whatever was running is told by run_id, then clean_up puts everything
-## in order, and only after that READY is announced. Returns false if there is no level.
-func restart(clean_up: Callable) -> bool:
+## Back to READY, or to LEVEL_SELECT. Whatever was running is told by run_id, then
+## clean_up puts everything in order, and only after that the new state is announced.
+## Returns false if there is no level.
+func restart(clean_up: Callable, to: State = State.READY) -> bool:
 	if _current == State.LEVEL_CONFIG_ERROR:
 		return false
-	var was_ready: bool = _current == State.READY
+	assert(to == State.READY or to == State.LEVEL_SELECT, "restart() leads only to READY or LEVEL_SELECT")
+	var was: State = _current
 	_run_id += 1
-	_remember(State.READY, "restart")
-	_current = State.READY
+	_remember(to, "restart")
+	_current = to
 	clean_up.call()
-	if not was_ready:
-		changed.emit(State.READY)
+	if was != to:
+		changed.emit(to)
 	return true
 
 

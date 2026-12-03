@@ -4,14 +4,8 @@ extends RefCounted
 ## tools, and a line with the build, the level and the seed. Knows no game rules; it calls
 ## Game and MechanicsTools.
 
-const LEVELS: Array[Array] = [
-	["Normal", "res://levels/level_001.json"],
-	["Mechanics", "res://levels/level_dev_mechanics.json"],
-	["Freeze", "res://levels/level_test_freeze.json"],
-	["Stone", "res://levels/level_test_stone.json"],
-	["Worm", "res://levels/level_test_worm.json"],
-	["Worm+Ice", "res://levels/level_test_worm_freeze.json"],
-]
+## [label, path] of the levels in the panel, from levels/catalog.json.
+static var LEVELS: Array[Array] = LevelCatalog.dev_levels()
 const FONT_SIZE: int = 19
 const BUTTON_HEIGHT: int = 56
 
@@ -32,8 +26,10 @@ func attach(game: Game) -> void:
 	var panel: VBoxContainer = game.restart_button.get_parent()
 	toggle_button = _button("DEV", toggle)
 	toggle_button.custom_minimum_size.y = 72
+	toggle_button.add_theme_font_size_override("font_size", 28)
 	panel.add_child(toggle_button)
-	panel.move_child(toggle_button, game.regenerate_button.get_index() + 1)
+	# Under Restart, Regenerate and Levels, above the state.
+	panel.move_child(toggle_button, game.hud.get_node("%StateLabel").get_index())
 	tools = ScrollContainer.new()
 	tools.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tools.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -52,6 +48,9 @@ func toggle() -> void:
 	tools.visible = not tools.visible
 	_game.restart_button.visible = not tools.visible
 	_game.regenerate_button.visible = not tools.visible
+	var levels: Node = _game.restart_button.get_parent().get_node_or_null("LevelsButton")
+	if levels != null:
+		levels.visible = not tools.visible
 	toggle_button.text = "Close DEV" if tools.visible else "DEV"
 
 
@@ -59,8 +58,9 @@ func refresh() -> void:
 	if info_label == null:
 		return
 	var level_name: String = _game.level.name if _game.level != null else "-"
-	info_label.text = "%s\nlevel: %s%s\nseed: %d" % [BuildInfo.describe(), level_name,
-			" (endless)" if _game.level != null and _game.level.endless else "", _game.session_seed]
+	info_label.text = "%s\nlevel: %s%s\nseed: %d (session %d)" % [BuildInfo.describe(), level_name,
+			" (endless)" if _game.level != null and _game.level.endless else "", _game.attempt_seed,
+			_game.session_seed]
 
 
 func press(name: String) -> void:
@@ -111,7 +111,9 @@ func _load(path: String) -> void:
 	if level == null:
 		status_label.text = "cannot load %s" % path
 		return
-	_game.load_level(level)
+	if not _game.load_level(level):
+		status_label.text = "no board can be made for %s" % level.name
+		return
 	status_label.text = "level: %s" % level.name
 	refresh()
 

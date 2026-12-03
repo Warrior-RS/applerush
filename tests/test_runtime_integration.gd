@@ -350,17 +350,22 @@ func _test_normal_level_untouched() -> void:
 		var moves: Array[MoveSystem.Move] = MoveSystem.find_possible_moves(game.board, 1)
 		game.input_controller.line_released.emit(moves[0].axis, moves[0].line, float(moves[0].offset))
 	_check(completed[0], "and level 1 still ends by score")
-	var file: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://levels/level_001.json"))
-	_check(file == {"id": 1.0, "mode": "prototype", "width": 8.0, "height": 6.0,
-			"colors": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE"], "supers_enabled": ["LIME"], "target_score": 1000.0},
-			"level_001.json is the file of 0.1")
+	# 0.3.1: level_001.json is schema_version 2 now; its values must be those of the 0.1 file.
+	var old: LevelConfig = LevelConfig.parse(JSON.stringify({"id": 1, "mode": "prototype", "width": 8, "height": 6,
+			"colors": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE"], "supers_enabled": ["LIME"], "target_score": 1000}), "0.1")
+	var now: LevelConfig = LevelConfig.load_from_file("res://levels/level_001.json")
+	_check(now.schema_version == 2 and old.schema_version == 1 and now.id == old.id and now.width == old.width
+			and now.height == old.height and now.colors == old.colors and now.supers_enabled == old.supers_enabled
+			and now.target_score == old.target_score and now.mode == old.mode and now.random_seed == 0
+			and now.start_frozen == 0 and now.start_stones == 0 and now.start_worms == 0 and not now.endless,
+			"level_001.json gives the level of 0.1")
 	game.free()
 
 
 func _test_panel() -> void:
 	var game: Game = await _create_game("")
 	var panel: DevPanel = game.dev_panel
-	_check(panel != null and panel.info_label.text.contains(BuildInfo.VERSION) and panel.info_label.text.contains("seed: %d" % game.session_seed),
+	_check(panel != null and panel.info_label.text.contains(BuildInfo.VERSION) and panel.info_label.text.contains("seed: %d (session %d)" % [game.attempt_seed, game.session_seed]),
 			"DEV: the build %s and the seed are shown" % BuildInfo.VERSION)
 	var preset: ConfigFile = ConfigFile.new()
 	preset.load("res://export_presets.cfg")

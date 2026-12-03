@@ -231,16 +231,20 @@ func _test_start_boards() -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://levels/level_dev_mixed.json"))
 	_check(LevelConfig.parse(JSON.stringify(data), "test") != null, "the mixed dev level is a valid start")
 	# The moves are in row 0, joined by a worm to the ice of row 1: no move, so no start.
+	# 0.3.1: the level file is schema_version 2, so the board is in "board" and "dev".
 	var dead: Dictionary = data.duplicate(true)
-	dead["width"] = 4
-	dead["height"] = 3
+	dead["board"] = {"width": 4, "height": 3}
 	var rows: Array = ["R C B B", "U G C U~", "U B C L"]
 	var worms: Array = [{"source": [2, 1], "target": [1, 0]}]
-	dead["test_board"] = {"rows": rows, "worms": worms}
-	var board: BoardModel = BoardSerializer.from_data(dead["test_board"])
-	var thawed: BoardModel = BoardSerializer.from_data({"rows": ["R C B B", "U G C U", "U B C L"], "worms": worms})
+	dead["dev"]["test_board"] = {"rows": rows, "worms": worms}
+	var board: BoardModel = BoardSerializer.from_data(dead["dev"]["test_board"])
+	var thawed_rows: Array = ["R C B B", "U G C U", "U B C L"]
+	var thawed: BoardModel = BoardSerializer.from_data({"rows": thawed_rows, "worms": worms})
+	var alive: Dictionary = dead.duplicate(true)
+	alive["dev"]["test_board"]["rows"] = thawed_rows
 	_check(MoveSystem.has_possible_move(thawed) and not MoveSystem.has_possible_move(board)
-			and LevelConfig.parse(JSON.stringify(dead), "test") == null,
+			and LevelConfig.parse(JSON.stringify(dead), "test") == null
+			and LevelConfig.parse(JSON.stringify(alive), "test") != null,
 			"a start whose only moves are held by ice in a joined row is refused")
 	var generator: BoardGenerator = BoardGenerator.new()
 	generator.set_seed(3)

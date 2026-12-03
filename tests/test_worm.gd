@@ -296,17 +296,19 @@ func _test_level() -> void:
 	_check(level != null and BoardSerializer.from_data(level.test_board).get_worms().size() == 4, "dev level with 4 worms")
 	for path: String in ["level_001", "level_dev_supers", "level_dev_freeze"]:
 		_check(LevelConfig.load_from_file("res://levels/%s.json" % path).test_board.is_empty(), "%s has no test board" % path)
+	# 0.3.1: the level file is schema_version 2: the size is in "board", the test board in "dev".
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://levels/level_dev_worm.json"))
-	for change: Array in [["mode", "prototype"], ["width", 9], ["test_board", {"rows": ["R C"]}],
-			["test_board", {"rows": ["R R R R R R R R"]}], ["test_board", 5]]:
+	_check(LevelConfig.parse(JSON.stringify(data), "test") != null, "the dev level as it is loads")
+	for change: Array in [["mode", "prototype"], ["board", {"width": 9, "height": 6}], ["dev", {"test_board": {"rows": ["R C"]}}],
+			["dev", {"test_board": {"rows": ["R R R R R R R R"]}}], ["dev", {"test_board": 5}]]:
 		var wrong: Dictionary = data.duplicate(true)
 		wrong[change[0]] = change[1]
 		_check(LevelConfig.parse(JSON.stringify(wrong), "test") == null, "wrong %s of a level with a test board" % change[0])
 	var broken: Dictionary = data.duplicate(true)
-	broken["test_board"]["worms"][0]["source"] = [2, 0]
+	broken["dev"]["test_board"]["worms"][0]["source"] = [2, 0]
 	_check(LevelConfig.parse(JSON.stringify(broken), "test") == null, "a worm on BLUE in a level")
 	broken = data.duplicate(true)
-	broken["test_board"]["rows"][0] = "B L U . G B G G"
+	broken["dev"]["test_board"]["rows"][0] = "B L U . G B G G"
 	_check(LevelConfig.parse(JSON.stringify(broken), "test") == null, "an empty cell in a level")
 
 

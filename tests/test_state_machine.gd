@@ -57,6 +57,9 @@ func _test_table() -> void:
 			if not reached.has(to):
 				reached[to] = true
 				queue.append(to)
+	# 0.3.2: restart() leads to LEVEL_SELECT as well as to READY, from any loaded state.
+	if reached.has(S.READY):
+		reached[S.LEVEL_SELECT] = true
 	_check(reached.size() == S.size(), "every state can be reached")
 	var to_gravity: Array = []
 	var to_ends: Array = []
@@ -71,7 +74,8 @@ func _test_table() -> void:
 	var dead: bool = true
 	for state: int in S.values():
 		# 0.2.11: CASCADE_LIMIT is an end too; only Restart leaves it.
-		if state not in [S.LEVEL_COMPLETE, S.NO_MOVES, S.LEVEL_CONFIG_ERROR, S.CASCADE_LIMIT]:
+		# 0.3.2: LEVEL_SELECT too; restart() leaves it.
+		if state not in [S.LEVEL_COMPLETE, S.NO_MOVES, S.LEVEL_CONFIG_ERROR, S.CASCADE_LIMIT, S.LEVEL_SELECT]:
 			dead = dead and not GameStateMachine.TRANSITIONS[state].is_empty()
 	_check(dead, "no state is a trap except the ends")
 
@@ -544,6 +548,8 @@ func _bring_to(game: Game, state: int) -> void:
 			_scripted(game, ["R", "C", "E", "G", "L"])
 			game.show_board(_board(CHAIN))
 			_gesture(game, false, Vector2i(2, 1), Vector2(0, -1.2))
+		S.LEVEL_SELECT:
+			game.level_manager.return_to_level_select()
 		S.NO_MOVES:
 			_scripted(game, ["L", "E", "G"])
 			game.show_board(_board(["R R C", "L G R", "B E B"]))

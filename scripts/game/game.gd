@@ -10,7 +10,8 @@ signal state_changed(state: State)
 
 const State = GameStateMachine.State
 
-@export_file("*.json") var level_path: String = "res://levels/level_001.json"
+## Empty: the first level of levels/catalog.json.
+@export_file("*.json") var level_path: String = ""
 ## Seconds before removal and gravity, on top of the animations of BoardView.
 @export var resolve_pause: float = 0.1
 ## Prints every resolve step.
@@ -36,9 +37,14 @@ var state: State:
 var current_matches: Array[MatchGroup] = []
 var score_system: ScoreSystem
 
-## The seed of the boards and the random SUPER choices of this session, shown in DEV mode.
+## The seed of the session: it decides the seeds of all attempts that follow.
 var session_seed: int = 0
+## The seed of the attempt in play: its board, new apples and SUPER choices. Shown in DEV
+## mode; a level with this random.seed starts exactly this attempt again.
+var attempt_seed: int = 0
 var dev_panel: DevPanel
+var level_manager: LevelManager
+var level_select: LevelSelect
 
 var _generator: BoardGenerator = BoardGenerator.new()
 var _dev_rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -79,11 +85,13 @@ func _ready() -> void:
 	_generator.set_seed(session_seed)
 	_resolver.super_system.set_seed(session_seed + 1)
 	_dev_rng.seed = session_seed + 2
-	if dev_tools_enabled and OS.is_debug_build():
+	level_manager = LevelManager.new(self)
+	_build_level_ui()
+	if dev_tools_enabled and BuildMode.is_dev():
 		dev_panel = DevPanel.new()
 		dev_panel.attach(self)
 	if level == null:
-		level = LevelConfig.load_from_file(level_path)
+		level = LevelConfig.load_from_file(level_path if not level_path.is_empty() else LevelCatalog.first_level())
 	if level == null:
 		_enter(State.LEVEL_CONFIG_ERROR)
 		return
@@ -106,18 +114,31 @@ func _ready() -> void:
 func restart() -> void:
 	if state == State.LEVEL_CONFIG_ERROR:
 		return
-	_generator.frozen_blue_chance = level.frozen_blue_chance
-	var new_board: BoardModel
-	if level.test_board.is_empty():
-		new_board = _generator.generate(
-				level.width, level.height, level.colors, level.start_frozen)
-	else:
-		new_board = BoardSerializer.from_data(level.test_board)
+	var new_board: BoardModel = _create_board(level)
 	if new_board == null:
+		# A level whose board cannot be made is a config error, not a game that never starts.
+		if state == State.LOADING:
+			_enter(State.LEVEL_CONFIG_ERROR)
 		return
 	if board != null:
 		board.clear()
 	show_board(new_board)
+
+
+## A starting board of the level: its fixed test board, or a generated one with the
+## level's debuffs. Every attempt has its own seed, drawn from the one before, so a session
+## repeats from its seed; a level with random.seed uses that one every time. Null if no
+## board can be made.
+func _create_board(from: LevelConfig) -> BoardModel:
+	_generator.frozen_blue_chance = from.frozen_blue_chance
+	_generator.stone_spawn_rate = from.stone_spawn_rate
+	attempt_seed = from.random_seed if from.random_seed != 0 else _generator.next_seed()
+	_generator.set_seed(attempt_seed)
+	_resolver.super_system.set_seed(attempt_seed + 1)
+	if not from.test_board.is_empty():
+		return BoardSerializer.from_data(from.test_board)
+	return _generator.generate(from.width, from.height, from.colors, from.start_frozen,
+			from.start_stones, from.start_worms)
 
 
 ## Debug button. A new board always means a new start.
@@ -166,11 +187,14 @@ func _show_state() -> void:
 		dev_panel.refresh()
 	if state == State.LEVEL_COMPLETE or state == State.NO_MOVES:
 		hud.show_message(state_name)
+	elif state == State.LEVEL_CONFIG_ERROR:
+		hud.show_message("LEVEL CONFIG ERROR\nthe log says what is wrong")
 	elif state == State.CASCADE_LIMIT:
 		hud.show_message("CASCADE LIMIT
 the board is not stable, press Restart")
 	else:
 		hud.hide_message()
+	_show_level_actions()
 
 
 ## Begins a phase. False means that the caller must do nothing more: the phase is not
@@ -429,18 +453,90 @@ func _fit_safe_area() -> void:
 			DisplayServer.get_display_safe_area(), get_viewport_rect().size))
 
 
+# ------------------------------------------------------------ levels
+
+## Drops the level in play and shows the list of levels: no board, no move, no animation,
+## nothing queued. False if there is no level at all.
+func show_level_select() -> bool:
+	return state_machine.restart(_clear_level, State.LEVEL_SELECT)
+
+
+func _clear_level() -> void:
+	input_controller.cancel()
+	if _pause_tween != null:
+		_pause_tween.kill()
+		_pause_tween = null
+	_next_phase = Callable()
+	_clear_preview()
+	current_matches = []
+	_resolver.reset()
+	if board != null:
+		board.clear()
+	board_view.build(board)
+	score_system.reset()
+	state_machine.history.clear()
+	_show_score()
+	_show_state()
+
+
+func _build_level_ui() -> void:
+	level_select = LevelSelect.new()
+	level_select.level_chosen.connect(func(level_id: int) -> void: level_manager.load_level(level_id))
+	add_child(level_select)
+	move_child(level_select, hud.get_index())
+	# No signals of Regenerate come along with the copy.
+	var levels_button: Button = regenerate_button.duplicate(0)
+	levels_button.name = "LevelsButton"
+	levels_button.text = "Levels"
+	levels_button.unique_name_in_owner = false
+	levels_button.pressed.connect(func() -> void: level_manager.return_to_level_select())
+	regenerate_button.add_sibling(levels_button)
+
+
+## The buttons under LEVEL COMPLETE and NO MOVES, and the list of levels.
+func _show_level_actions() -> void:
+	if level_manager == null:
+		return
+	var actions: Array = []
+	match state:
+		State.LEVEL_COMPLETE:
+			if level_manager.has_next_level():
+				actions.append(["Next level", func() -> void: level_manager.load_next_level()])
+			else:
+				hud.show_message("LEVEL COMPLETE
+the last level")
+			actions.append(["Levels", func() -> void: level_manager.return_to_level_select()])
+		State.NO_MOVES:
+			actions.append(["Retry", func() -> void: level_manager.restart_current_level()])
+			actions.append(["Levels", func() -> void: level_manager.return_to_level_select()])
+	hud.show_actions(actions)
+	level_select.visible = state == State.LEVEL_SELECT
+	if level_select.visible:
+		level_select.show_levels(LevelCatalog.entries(level_manager.catalog_path), level_manager.completed)
+	hud.show_level(level.name if level != null and state != State.LEVEL_SELECT else "")
+
+
 # ------------------------------------------------------------ DEV: Mechanics Playground
 
 ## Starts another level in this session: the level, its SUPER apples, its score.
-func load_level(new_level: LevelConfig) -> void:
-	if new_level == null:
-		return
+func load_level(new_level: LevelConfig) -> bool:
+	if new_level == null or state == State.LEVEL_CONFIG_ERROR:
+		return false
+	var new_board: BoardModel = _create_board(new_level)
+	if new_board == null:
+		# Back to the settings of the level in play.
+		_generator.frozen_blue_chance = level.frozen_blue_chance
+		_generator.stone_spawn_rate = level.stone_spawn_rate
+		return false
 	level = new_level
 	_resolver.super_system.enabled_colors = level.supers_enabled
 	score_system.target_score = level.target_score
-	if state == State.LEVEL_CONFIG_ERROR:
-		return
-	restart()
+	# A new level starts with a history of its own.
+	state_machine.history.clear()
+	if board != null:
+		board.clear()
+	show_board(new_board)
+	return true
 
 
 ## Runs a MechanicsTools tool on a copy of the board, between moves only. The copy takes

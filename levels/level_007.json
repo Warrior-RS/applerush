@@ -1,0 +1,16 @@
+{
+  "schema_version": 2,
+  "level_id": 7,
+  "name": "Level 7: Green",
+  "mode": "tutorial",
+  "board": { "width": 8, "height": 6 },
+  "colors": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE"],
+  "target_score": 2800,
+  "random": { "seed": 0 },
+  "supers_enabled": ["LIME", "BEIGE", "BROWN", "GREEN"],
+  "debuffs": {
+    "stone": { "initial": 2, "spawn_rate": 0.02 },
+    "worm": { "initial": 2, "spawn_rate": 0 }
+  },
+  "tutorial": { "enabled": true, "text": "GREEN SUPER removes every worm.", "introduces": ["SUPER_GREEN"] }
+}

@@ -1,0 +1,16 @@
+{
+  "schema_version": 2,
+  "level_id": 8,
+  "name": "Level 8: Cyan",
+  "mode": "tutorial",
+  "board": { "width": 8, "height": 6 },
+  "colors": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE"],
+  "target_score": 3100,
+  "random": { "seed": 0 },
+  "supers_enabled": ["LIME", "BEIGE", "BROWN", "GREEN", "CYAN"],
+  "debuffs": {
+    "stone": { "initial": 2, "spawn_rate": 0.02 },
+    "worm": { "initial": 1, "spawn_rate": 0 }
+  },
+  "tutorial": { "enabled": true, "text": "CYAN SUPER matches any color.", "introduces": ["SUPER_CYAN"] }
+}
