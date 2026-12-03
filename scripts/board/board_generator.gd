@@ -34,7 +34,7 @@ func generate(width: int, height: int, available_colors: Array[Tile.AppleColor],
 		return null
 	for attempt: int in max_attempts:
 		var board: BoardModel = _create_random_board(width, height, available_colors)
-		if not MatchFinder.find_matches(board).is_empty() or not _freeze(board, start_frozen):
+		if board == null or not MatchFinder.find_matches(board).is_empty() or not _freeze(board, start_frozen):
 			continue
 		if not _add_stones(board, start_stones) or not _add_worms(board, start_worms):
 			continue
@@ -60,13 +60,49 @@ func _create_random_apple(available_colors: Array[Tile.AppleColor]) -> Tile:
 	return Tile.new(available_colors[index])
 
 
+## Fills the board cell by cell, each with a random color that makes no group with the
+## apples already placed. A board without ready-made groups comes out almost at once, also
+## where a fully random board would almost never be one (few colors on a large board).
+## Null in the rare case that some cell has no such color left.
 func _create_random_board(width: int, height: int,
 		available_colors: Array[Tile.AppleColor]) -> BoardModel:
 	var board: BoardModel = BoardModel.new(width, height)
+	var order: Array[Tile.AppleColor] = available_colors.duplicate()
 	for row: int in height:
 		for col: int in width:
-			board.set_tile(col, row, _create_random_apple(available_colors))
+			_shuffle(order)
+			var placed: bool = false
+			for color: Tile.AppleColor in order:
+				if _group_size(board, Vector2i(col, row), color) < MatchFinder.MIN_GROUP_SIZE:
+					board.set_tile(col, row, Tile.new(color))
+					placed = true
+					break
+			if not placed:
+				return null
 	return board
+
+
+## How many apples of the color would be connected if it were put in the cell.
+func _group_size(board: BoardModel, cell: Vector2i, color: Tile.AppleColor) -> int:
+	var seen: Dictionary[Vector2i, bool] = {cell: true}
+	var queue: Array[Vector2i] = [cell]
+	while not queue.is_empty() and seen.size() < MatchFinder.MIN_GROUP_SIZE:
+		var current: Vector2i = queue.pop_back()
+		for direction: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var next: Vector2i = current + direction
+			var tile: Tile = board.get_tile(next.x, next.y) if board.is_inside(next.x, next.y) else null
+			if tile != null and tile.color == color and not seen.has(next):
+				seen[next] = true
+				queue.append(next)
+	return seen.size()
+
+
+func _shuffle(list: Array) -> void:
+	for i: int in range(list.size() - 1, 0, -1):
+		var j: int = _rng.randi_range(0, i)
+		var swap: Variant = list[i]
+		list[i] = list[j]
+		list[j] = swap
 
 
 ## Freezes random BLUE apples. Returns false if there are not enough of them.

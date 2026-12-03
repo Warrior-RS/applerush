@@ -14,17 +14,29 @@ signal level_completed(level_id: int)
 signal transition_refused(message: String)
 
 var last_error: String = ""
-## The catalog the levels come from; tests point it elsewhere.
-var catalog_path: String = LevelCatalog.PATH
-## Levels completed in this session. Saving is a later stage.
-var completed: Dictionary[int, bool] = {}
+## The catalog the levels come from; tests point it elsewhere. A new catalog means a new
+## profile.
+var catalog_path: String = LevelCatalog.PATH:
+	set(value):
+		catalog_path = value
+		progression = ProgressionModel.for_catalog(value)
+## Which levels are open and completed, best scores, attempts. Saving is a later stage.
+var progression: ProgressionModel = ProgressionModel.for_catalog()
+## DEV: any level may be started, locked or not. Has no effect outside debug builds.
+var dev_bypass: bool = false
+## Levels completed, as level_id -> true.
+var completed: Dictionary[int, bool]:
+	get:
+		return progression.completed_levels()
 
 var _game: Game
+## The run of the state machine whose LEVEL_COMPLETE was counted: one attempt, one count.
+var _counted_run: int = -1
 
 
 func _init(game: Game) -> void:
 	_game = game
-	_game.state_changed.connect(_on_state_changed)
+	_game.attempt_started.connect(_on_attempt_started)
 
 
 ## The level in play; LevelCatalog.NO_LEVEL in the list of levels or with no level.
@@ -39,6 +51,8 @@ func load_level(level_id: int) -> bool:
 	var path: String = LevelCatalog.path_of(level_id, catalog_path)
 	if path.is_empty():
 		return _refuse("there is no level %d in the catalog" % level_id)
+	if not can_start(level_id):
+		return _refuse("level %d is locked" % level_id)
 	if not FileAccess.file_exists(path):
 		return _refuse("the file of level %d is missing: %s" % [level_id, path])
 	var level: LevelConfig = LevelConfig.load_from_file(path)
@@ -63,12 +77,24 @@ func restart_current_level() -> bool:
 	return true
 
 
-## Marks the level in play as completed. Called by itself when LEVEL_COMPLETE begins.
+## True if the level may be started now: it is open, or the DEV bypass is on in a debug
+## build.
+func can_start(level_id: int) -> bool:
+	if progression.can_play(level_id):
+		return true
+	return dev_bypass and BuildMode.is_dev() and progression.has_level(level_id)
+
+
+## Counts the completion of the attempt in play: opens the next level the first time, keeps
+## the best score. Game calls it when LEVEL_COMPLETE begins; a second call in the same
+## attempt changes nothing.
 func complete_current_level() -> void:
 	var id: int = current_level_id()
-	if id == LevelCatalog.NO_LEVEL or completed.has(id):
+	var run: int = _game.state_machine.run_id
+	if id == LevelCatalog.NO_LEVEL or run == _counted_run or _game.state != GameStateMachine.State.LEVEL_COMPLETE:
 		return
-	completed[id] = true
+	_counted_run = run
+	progression.complete(id, _game.score_system.score, can_start(id))
 	level_completed.emit(id)
 
 
@@ -77,8 +103,10 @@ func next_level_id() -> int:
 	return LevelCatalog.next_after(current_level_id(), catalog_path)
 
 
+## True if there is a next level and it may be started.
 func has_next_level() -> bool:
-	return next_level_id() != LevelCatalog.NO_LEVEL
+	var next: int = next_level_id()
+	return next != LevelCatalog.NO_LEVEL and can_start(next)
 
 
 ## Loads the next level of the catalog. After the last one there is nothing to load: false,
@@ -98,9 +126,9 @@ func return_to_level_select() -> bool:
 	return true
 
 
-func _on_state_changed(state: int) -> void:
-	if state == GameStateMachine.State.LEVEL_COMPLETE:
-		complete_current_level()
+func _on_attempt_started() -> void:
+	if _game.level != null:
+		progression.record_attempt(_game.level.id)
 
 
 func _refuse(message: String) -> bool:

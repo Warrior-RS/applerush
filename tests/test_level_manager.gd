@@ -90,7 +90,7 @@ func _test_chain() -> void:
 		var visited: Array = [1]
 		for step: int in 9:
 			_complete(game)
-			if game.state != S.LEVEL_COMPLETE or game.hud.get_action_texts() != (["Next level", "Levels"] as Array[String]):
+			if game.state != S.LEVEL_COMPLETE or game.hud.get_action_texts() != (["Next level", "Restart", "Levels"] as Array[String]):
 				break
 			game.hud.press_action("Next level")
 			visited.append(game.level_manager.current_level_id())
@@ -107,7 +107,7 @@ func _test_last_level() -> void:
 	var text: String = game.board.to_debug_string()
 	var actions: Array[String] = game.hud.get_action_texts()
 	var next: bool = game.level_manager.load_next_level()
-	_check(game.state == S.LEVEL_COMPLETE and actions == (["Levels"] as Array[String]) and not next
+	_check(game.state == S.LEVEL_COMPLETE and actions == (["Restart", "Levels"] as Array[String]) and not next
 			and game.level_manager.last_error == "level 10 is the last one" and game.level.id == 10
 			and game.board.to_debug_string() == text and game.level_manager.completed.has(10),
 			"after level 10 there is no Next level, and load_next_level() looks for no level 11")
@@ -172,7 +172,7 @@ func _test_level_select() -> void:
 	game.input_controller.cancel()
 	_check(game.state == S.LEVEL_SELECT and game.level_select.visible and listed == ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as Array[int])
 			and empty and still and game.level_manager.current_level_id() == NO_LEVEL
-			and game.level_select._buttons[2].text.ends_with("✓") and not game.level_select._buttons[3].text.ends_with("✓"),
+			and game.level_select._buttons[2].text.contains("✓") and not game.level_select._buttons[3].text.contains("✓"),
 			"Levels: the list over everything, level 2 marked done, no board and no input under it")
 	game.level_select.choose(7)
 	_check(game.state == S.READY and game.level.id == 7 and not game.level_select.visible and _view_is_board(game),
@@ -378,6 +378,9 @@ func _create_game(animated: bool = false, seed_value: int = 99) -> Game:
 	root.add_child(game)
 	await process_frame
 	await process_frame
+	# 0.3.3: levels open one by one now. These tests are about moving between any levels,
+	# so they use the DEV bypass (debug only); the locks are tested in test_progression.gd.
+	game.level_manager.dev_bypass = true
 	if not animated:
 		game.resolve_pause = 0.0
 		game.board_view.snap_duration = 0.0

@@ -82,6 +82,10 @@ func _test_every_super_natural() -> void:
 				continue
 			_prepare_targets(game, color)
 			var use: MechanicsTools.Outcome = game.dev_setup_match(color)
+			# The DEV tool may find no room around the SUPER (ice, worms, stones next to it): that
+			# is the tool, not the game, so the next attempt starts with a new board.
+			if not use.ok:
+				continue
 			var report: Dictionary = await _activate(game, use, _at_setup(color, use), touch)
 			row.activated = use.ok and use.activates and report.activated
 			row.effect = row.activated and _effect_ok(color, report)
@@ -465,10 +469,12 @@ func _effect_ok(color: int, report: Dictionary) -> bool:
 						square.append(Vector2i(col, row))
 			# The effect reports only cells nothing has hit yet: the group's own are not repeated.
 			return not hits.is_empty() and hits.all(func(c: Vector2i) -> bool: return c in square) 					and square.all(func(c: Vector2i) -> bool: return c in hits or c in report.group)
+		# The effect reports only cells nothing has hit yet: the group's own cells in the same
+		# line are not repeated. Every cell of the line is hit, in the group, or a stone.
 		C.LIME:
-			return not hits.is_empty() and hits.all(func(c: Vector2i) -> bool: return c.x == cell.x) and hits.size() >= board.get_height() - 1
+			return not hits.is_empty() and hits.all(func(c: Vector2i) -> bool: return c.x == cell.x) 					and _line_covered(board, report, range(board.get_height()).map(func(r: int) -> Vector2i: return Vector2i(cell.x, r)))
 		C.BROWN:
-			return not hits.is_empty() and hits.all(func(c: Vector2i) -> bool: return c.y == cell.y) and hits.size() >= board.get_width() - 2
+			return not hits.is_empty() and hits.all(func(c: Vector2i) -> bool: return c.y == cell.y) 					and _line_covered(board, report, range(board.get_width()).map(func(c: int) -> Vector2i: return Vector2i(c, cell.y)))
 		C.BLUE:
 			var blues: Array = []
 			for row: int in board.get_height():
@@ -488,6 +494,11 @@ func _effect_ok(color: int, report: Dictionary) -> bool:
 		C.GOLD:
 			return not hits.is_empty()
 	return false
+
+
+func _line_covered(board: BoardModel, report: Dictionary, line: Array) -> bool:
+	return line.all(func(c: Vector2i) -> bool:
+		return c in report.hits or c in report.group or board.get_tile(c.x, c.y).kind == Tile.TileKind.STONE)
 
 
 func _play(game: Game, outcome: MechanicsTools.Outcome, touch: bool) -> void:
