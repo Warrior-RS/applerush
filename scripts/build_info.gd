@@ -4,9 +4,9 @@ extends RefCounted
 ## the version is also version/name in export_presets.cfg.
 
 const VERSION: String = "0.3.8-dev"
-const BUILD_DATE: String = "2026-12-03"
+const BUILD_DATE: String = "2026-12-04"
 ## The last commit; "+" means the build has changes that are not committed.
-const COMMIT: String = "40c7602+"
+const COMMIT: String = "fbc4337"
 
 
 static func describe() -> String:
