@@ -1,9 +1,11 @@
 {
-  "id": 1,
+  "schema_version": 2,
+  "level_id": 1,
+  "name": "Level 1",
   "mode": "prototype",
-  "width": 8,
-  "height": 6,
+  "board": { "width": 8, "height": 6 },
   "colors": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE"],
-  "supers_enabled": ["LIME"],
-  "target_score": 1000
+  "target_score": 1000,
+  "random": { "seed": 0 },
+  "supers_enabled": ["LIME"]
 }

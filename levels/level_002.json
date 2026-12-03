@@ -1,0 +1,12 @@
+{
+  "schema_version": 2,
+  "level_id": 2,
+  "name": "Level 2: Lime",
+  "mode": "tutorial",
+  "board": { "width": 8, "height": 6 },
+  "colors": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE"],
+  "target_score": 1300,
+  "random": { "seed": 0 },
+  "supers_enabled": ["LIME"],
+  "tutorial": { "enabled": true, "text": "LIME SUPER clears its column.", "introduces": ["SUPER_LIME"] }
+}

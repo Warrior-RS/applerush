@@ -1,0 +1,14 @@
+{
+  "schema_version": 2,
+  "level_id": 9002,
+  "name": "DEV Freeze",
+  "mode": "dev",
+  "board": { "width": 8, "height": 6 },
+  "colors": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE", "BLUE"],
+  "target_score": 5000,
+  "random": { "seed": 0 },
+  "supers_enabled": ["LIME", "BLUE"],
+  "debuffs": {
+    "freeze": { "initial": 3, "spawn_rate": 0.15 }
+  }
+}

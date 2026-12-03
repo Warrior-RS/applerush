@@ -10,5 +10,8 @@ extends Resource
 @export var group_of_5_or_more_bonus: int = 150
 ## Every apple removed only by a SUPER effect.
 @export var apple_removed_by_super: int = 15
+## Every stone, ice or worm removed, on top of the points for its apple. A stone is not an
+## apple.
+@export var debuff_removed: int = 50
 ## step_score * (1 + cascade_factor * cascade_step)
 @export var cascade_factor: float = 0.5

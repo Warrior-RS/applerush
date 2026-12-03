@@ -22,6 +22,7 @@ var _view: BoardView
 var _states: Array = []
 var _settled: BoardModel
 var _settled_shown: bool = false
+var _snapped: bool = false
 
 
 func _initialize() -> void:
@@ -36,6 +37,7 @@ func _run() -> void:
 	_view = _game.board_view
 	_game.state_changed.connect(_on_state_changed)
 	_game.resolve_pause = 0.0
+	_game.board_view.set_resolve_durations(0.0)
 	_game.score_system.target_score = 1000000
 	for touch: bool in [false, true]:
 		var name: String = "touch" if touch else "mouse"
@@ -53,8 +55,15 @@ func _run() -> void:
 ## Also keeps the board of a valid move before the resolve step changes it.
 ## A small board may end in NO_MOVES; here it is as good as READY.
 func _on_state_changed(state: Game.State) -> void:
+	# Of the resolve states only the first MATCH_REMOVAL belongs to the move itself: what
+	# follows depends on random apples.
+	if state == Game.State.SNAPPING:
+		_snapped = true
+	elif _game.is_resolving() and not (state == Game.State.MATCH_REMOVAL and _snapped):
+		return
 	_states.append(Game.State.READY if state == Game.State.NO_MOVES else state)
-	if state == Game.State.RESOLVING:
+	if state == Game.State.MATCH_REMOVAL:
+		_snapped = false
 		_settled = _copy(_game.board)
 		_settled_shown = _view_matches()
 
@@ -75,7 +84,8 @@ func _test_invalid(touch: bool, name: String) -> void:
 		await _wait_ready()
 		_check(_tiles() == before and _view_matches() and _highlight_is_empty(),
 				"%s: INVALID %s, board restored exactly" % [name, case[1]])
-		_check(_states == [Game.State.DRAGGING, Game.State.SNAPPING, Game.State.ROLLBACK,
+		_check(_states == [Game.State.DRAGGING, Game.State.SNAPPING, Game.State.VALIDATING,
+				Game.State.ROLLBACK,
 				Game.State.READY] and _game.current_matches.is_empty(),
 				"%s: INVALID %s, states" % [name, case[1]])
 
@@ -97,7 +107,8 @@ func _test_valid(touch: bool, name: String) -> void:
 				label + ", new board is kept")
 		_check(_game.current_matches.size() == case[4] and _same_groups(_game.current_matches,
 				MatchFinder.find_matches(_settled)), label + ", matches are stored")
-		_check(_states == [Game.State.DRAGGING, Game.State.SNAPPING, Game.State.RESOLVING,
+		_check(_states == [Game.State.DRAGGING, Game.State.SNAPPING, Game.State.VALIDATING,
+				Game.State.MATCH_REMOVAL,
 				Game.State.READY] and _highlight_is_empty(), label + ", states")
 
 
@@ -108,7 +119,8 @@ func _test_not_a_move(touch: bool, name: String) -> void:
 		_gesture(touch, START, cells)
 		await _wait_ready()
 		_check(_tiles() == before and _view_matches()
-				and _states == [Game.State.DRAGGING, Game.State.SNAPPING, Game.State.READY],
+				and _states == [Game.State.DRAGGING, Game.State.SNAPPING, Game.State.VALIDATING,
+				Game.State.READY],
 				"%s: %s is not a move" % [name, cells])
 	_show(ROWS)
 	_press(touch, START)
@@ -159,7 +171,7 @@ func _test_rollback_animation() -> void:
 
 func _test_interrupted() -> void:
 	for wait_for: Game.State in [Game.State.DRAGGING, Game.State.SNAPPING, Game.State.ROLLBACK]:
-		var label: String = Game.State.keys()[wait_for]
+		var label: String = Game.State.find_key(wait_for)
 		_show(ROWS)
 		_press(false, START)
 		_drag(false, START, Vector2(1.3, 0))
@@ -214,7 +226,7 @@ func _test_generated_boards() -> void:
 					if is_valid:
 						valid += 1
 						if (_settled.to_debug_string() != expected.to_debug_string()
-								or not _settled_shown or Game.State.RESOLVING not in _states):
+								or not _settled_shown or Game.State.MATCH_REMOVAL not in _states):
 							wrong += 1
 					else:
 						invalid += 1

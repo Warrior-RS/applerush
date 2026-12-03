@@ -14,6 +14,7 @@ var _released: Array = []
 var _cancelled: int = 0
 var _settled: String = ""
 var _settled_shown: bool = false
+var _snapped: bool = false
 
 
 func _initialize() -> void:
@@ -33,6 +34,7 @@ func _run() -> void:
 
 	_game.state_changed.connect(_on_state_changed)
 	_game.resolve_pause = 0.0
+	_game.board_view.set_resolve_durations(0.0)
 	_game.score_system.target_score = 1000000
 	# Without the snap animation first, so results are visible at once.
 	var snap_duration: float = _game.board_view.snap_duration
@@ -189,6 +191,15 @@ func _test_snap(touch: bool, device: String) -> void:
 ## The line starts where it was released and only comes closer until it rests.
 func _expect_snap(touch: bool, cells: Vector2, axis: MoveSystem.Axis, line: int, offset: int,
 		label: String) -> void:
+	# The animation gets the delta of the frame it starts in. After a long one, such as
+	# a long cascade of the previous move, it would end in a single step.
+	var last_frame: int = Time.get_ticks_msec()
+	while true:
+		await process_frame
+		await process_frame
+		if Time.get_ticks_msec() - last_frame < 60:
+			break
+		last_frame = Time.get_ticks_msec()
 	_reset()
 	var view: BoardView = _game.board_view
 	var expected: BoardModel = _copy(_game.board)
@@ -216,6 +227,9 @@ func _expect_snap(touch: bool, cells: Vector2, axis: MoveSystem.Axis, line: int,
 		previous = _distance(end)
 		if previous > 0.1 and previous < rest - 0.1:
 			between += 1
+	if between == 0 or not ok:
+		print("     frames between: %d, moved correctly: %s, took %d ms"
+				% [between, ok, Time.get_ticks_msec() - started])
 	_check(ok and between > 0 and _game.input_controller.enabled
 			and _settled == expected.to_debug_string() and _settled_shown, label)
 
@@ -423,7 +437,11 @@ func _reset() -> void:
 
 ## The board as the snap left it, before the resolve step changes it.
 func _on_state_changed(state: Game.State) -> void:
-	if state == Game.State.RESOLVING:
+	# MATCH_REMOVAL comes again in cascades and after chains; only the first one counts.
+	if state == Game.State.SNAPPING:
+		_snapped = true
+	elif state == Game.State.MATCH_REMOVAL and _snapped:
+		_snapped = false
 		_settled = _game.board.to_debug_string()
 		_settled_shown = _view_matches()
 

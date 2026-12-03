@@ -1,0 +1,17 @@
+{
+  "schema_version": 2,
+  "level_id": 9100,
+  "name": "Mechanics Test",
+  "mode": "dev",
+  "board": { "width": 8, "height": 6 },
+  "colors": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE", "BLUE", "PURPLE", "GOLD"],
+  "target_score": 1000,
+  "random": { "seed": 0 },
+  "supers_enabled": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE", "BLUE", "PURPLE", "GOLD"],
+  "debuffs": {
+    "freeze": { "initial": 2, "spawn_rate": 0.1 }
+  },
+  "dev": {
+    "endless": true
+  }
+}

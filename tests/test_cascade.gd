@@ -10,7 +10,7 @@ var _all_colors: Array[Tile.AppleColor] = []
 
 
 func _initialize() -> void:
-	_all_colors.assign(Tile.AppleColor.values())
+	_all_colors.assign(Tile.AppleColor.values().slice(0, 6))
 	_run()
 
 
@@ -151,7 +151,7 @@ func _test_game() -> void:
 	game.input_controller.line_dragged.connect(
 			func(_axis: int, _line: int, _offset: float) -> void: dragged.append(true))
 	var started: int = Time.get_ticks_msec()
-	while game.state == Game.State.RESOLVING and Time.get_ticks_msec() - started < 5000:
+	while game.is_resolving() and Time.get_ticks_msec() - started < 5000:
 		blocked = blocked and not game.input_controller.enabled
 		if game._resolver.cascade_step not in steps:
 			steps.append(game._resolver.cascade_step)
@@ -159,7 +159,11 @@ func _test_game() -> void:
 		await process_frame
 	_check(steps == [0, 1, 2], "game plays steps 0, 1, 2")
 	_check(blocked and dragged.is_empty(), "input is blocked during the whole loop")
-	_check(states == [Game.State.SNAPPING, Game.State.RESOLVING, Game.State.READY]
+	_check(states == [Game.State.SNAPPING, Game.State.VALIDATING,
+			Game.State.MATCH_REMOVAL, Game.State.GRAVITY, Game.State.SPAWN, Game.State.CASCADE_CHECK,
+			Game.State.MATCH_REMOVAL, Game.State.GRAVITY, Game.State.SPAWN, Game.State.CASCADE_CHECK,
+			Game.State.MATCH_REMOVAL, Game.State.GRAVITY, Game.State.SPAWN, Game.State.CASCADE_CHECK,
+			Game.State.READY]
 			and game.input_controller.enabled, "READY comes once, after the last step")
 	_check(game.board.to_debug_string() == "\n".join(PackedStringArray(CascadeBoard.FINAL_ROWS))
 			and _view_matches(game), "game ends with the final board")
@@ -199,6 +203,7 @@ func _create_game() -> Game:
 	await process_frame
 	await process_frame
 	game.board_view.snap_duration = 0.0
+	game.board_view.set_resolve_durations(0.0)
 	game.score_system.target_score = 1000000
 	return game
 

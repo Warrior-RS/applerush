@@ -167,7 +167,7 @@ func _test_game_step() -> void:
 	var bottom: Array[Tile] = [board.get_tile(0, 3), board.get_tile(1, 3), board.get_tile(2, 3)]
 	# Column 2 down by one puts R at (2, 2): row 2 becomes R R R.
 	_move_column(game, 2, 1)
-	_check(game.state == Game.State.RESOLVING and _empty_cells(board) == 3
+	_check(game.state == Game.State.MATCH_REMOVAL and _empty_cells(board) == 3
 			and board.get_tile(0, 2) == null and board.get_tile(1, 2) == null
 			and board.get_tile(2, 2) == null, "matched tiles are removed first")
 	_check(_view_matches(game), "the view shows the gaps")
@@ -177,7 +177,9 @@ func _test_game_step() -> void:
 			board.get_tile(1, 2)] == falling, "tiles above fell in order")
 	_check(board.get_tile(0, 3) == bottom[0] and board.get_tile(1, 3) == bottom[1],
 			"tiles below stay")
-	_check(states == [Game.State.SNAPPING, Game.State.RESOLVING, Game.State.READY], "states")
+	_check(states == [Game.State.SNAPPING, Game.State.VALIDATING,
+			Game.State.MATCH_REMOVAL, Game.State.GRAVITY, Game.State.SPAWN, Game.State.CASCADE_CHECK,
+			Game.State.READY], "states")
 	game.free()
 
 
@@ -186,8 +188,8 @@ func _test_game_input_and_regenerate() -> void:
 	game.show_board(_board(["E R B", "G C R", "R R C", "C B G"]))
 	_move_column(game, 2, 1)
 	var gaps: String = game.board.to_debug_string()
-	_check(game.state == Game.State.RESOLVING and not game.input_controller.enabled,
-			"input is blocked in RESOLVING")
+	_check(game.state == Game.State.MATCH_REMOVAL and not game.input_controller.enabled,
+			"input is blocked in MATCH_REMOVAL")
 	var dragged: Array = []
 	game.input_controller.line_dragged.connect(
 			func(_axis: int, _line: int, _offset: float) -> void: dragged.append(true))
@@ -202,12 +204,12 @@ func _test_game_input_and_regenerate() -> void:
 		motion.position = from + Vector2(300, 0)
 		root.push_input(motion, true)
 	_check(dragged.is_empty() and game.board.to_debug_string() == gaps,
-			"a drag in RESOLVING does nothing")
+			"a drag in MATCH_REMOVAL does nothing")
 	game.regenerate()
 	var tiles: Array[Tile] = _tiles(game.board)
 	await create_timer(1.0).timeout
 	_check(game.state == Game.State.READY and _tiles(game.board) == tiles and _view_matches(game)
-			and game.input_controller.enabled, "Regenerate in RESOLVING drops the step")
+			and game.input_controller.enabled, "Regenerate in MATCH_REMOVAL drops the step")
 	game.free()
 
 
@@ -217,6 +219,7 @@ func _create_game() -> Game:
 	await process_frame
 	await process_frame
 	game.board_view.snap_duration = 0.0
+	game.board_view.set_resolve_durations(0.0)
 	game.score_system.target_score = 1000000
 	return game
 
@@ -228,7 +231,7 @@ func _move_column(game: Game, col: int, steps: int) -> void:
 
 func _wait_ready(game: Game) -> void:
 	var started: int = Time.get_ticks_msec()
-	while game.state == Game.State.RESOLVING and Time.get_ticks_msec() - started < 3000:
+	while game.is_resolving() and Time.get_ticks_msec() - started < 3000:
 		await process_frame
 
 

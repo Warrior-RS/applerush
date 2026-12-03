@@ -1,37 +1,58 @@
 class_name MoveSystem
 extends RefCounted
-## Rules of player moves: a whole row or column shifted cyclically.
+## Player moves: a whole row or column shifted cyclically. Which lines may be moved is
+## decided by MoveRules.
 
 ## HORIZONTAL moves a row, VERTICAL moves a column.
 enum Axis { HORIZONTAL, VERTICAL }
 
 
+## One possible move.
+class Move extends RefCounted:
+	var axis: Axis
+	var line: int
+	var offset: int
+
+	func _init(move_axis: Axis, move_line: int, move_offset: int) -> void:
+		axis = move_axis
+		line = move_line
+		offset = move_offset
+
+
 ## The same shift as 0..length-1 cells right or down; 0 means the line does not change.
-static func normalize_offset(board: BoardModel, axis: Axis, offset: int) -> int:
-	return posmod(offset,
-			board.get_width() if axis == Axis.HORIZONTAL else board.get_height())
+## With the line given, lines held by worms do not go around: their offset stays as it is.
+static func normalize_offset(board: BoardModel, axis: Axis, offset: int, line: int = -1) -> int:
+	if line >= 0 and not MoveRules.evaluate(board, axis, line).worm_ends.is_empty():
+		return offset
+	return posmod(offset, MoveRules.line_length(board, axis))
 
 
-## Shifts one row or column in place by any number of cells: positive is right
-## or down, negative is left or up. Tiles leaving one edge come back at the other.
-## Returns false, changing nothing, if there is no such line.
+## Shifts a row or column in place, together with the lines its worms join, all by the
+## same number of cells: positive is right or down, negative is left or up. Tiles leaving
+## one edge come back at the other. Returns false, changing nothing, if the lines may not
+## be moved that far or the line does not exist.
 static func shift_line(board: BoardModel, axis: Axis, line: int, offset: int) -> bool:
-	var horizontal: bool = axis == Axis.HORIZONTAL
-	if line < 0 or line >= (board.get_height() if horizontal else board.get_width()):
+	var options: MoveRules.Options = MoveRules.evaluate(board, axis, line)
+	if not options.allows(offset):
 		return false
 	var normalized: int = normalize_offset(board, axis, offset)
 	if normalized == 0:
 		return true
-	var shifted: BoardModel
-	if horizontal:
-		shifted = _with_shifted_row(board, line, normalized)
-		for col: int in board.get_width():
-			board.set_tile(col, line, shifted.get_tile(col, line))
-	else:
-		shifted = _with_shifted_column(board, line, normalized)
-		for row: int in board.get_height():
-			board.set_tile(line, row, shifted.get_tile(line, row))
+	for moved: int in options.lines:
+		_shift_one(board, axis, moved, normalized)
 	return true
+
+
+## Moves one line in place, by 1..length-1 cells.
+static func _shift_one(board: BoardModel, axis: Axis, line: int, normalized: int) -> void:
+	var length: int = MoveRules.line_length(board, axis)
+	var tiles: Array[Tile] = []
+	for index: int in length:
+		var cell: Vector2i = MoveRules.line_cell(axis, line, index)
+		tiles.append(board.get_tile(cell.x, cell.y))
+	for index: int in length:
+		var cell: Vector2i = MoveRules.line_cell(axis, line, (index + normalized) % length)
+		board.set_tile(cell.x, cell.y, tiles[index])
 
 
 ## Where the tile of the cell is after its line is shifted.
@@ -41,51 +62,23 @@ static func shifted_cell(board: BoardModel, axis: Axis, cell: Vector2i, offset: 
 	return Vector2i(cell.x, posmod(cell.y + offset, board.get_height()))
 
 
-## Groups the board would have after the shift. Empty if the line would not change
-## or does not exist. Does not change the board.
+## Groups the board would have after the shift. Empty if the line would not change, may
+## not be moved or does not exist. Does not change the board.
 static func find_matches_after_shift(board: BoardModel, axis: Axis, line: int,
 		offset: int) -> Array[MatchGroup]:
-	var shifted: BoardModel = _copy(board)
-	if normalize_offset(board, axis, offset) == 0 or not shift_line(shifted, axis, line, offset):
+	var shifted: BoardModel = board.copy()
+	if normalize_offset(board, axis, offset, line) == 0 or not shift_line(shifted, axis, line, offset):
 		return []
 	return MatchFinder.find_matches(shifted)
 
 
-## True if some cyclic shift of one row or column by 1..length-1 cells creates a group.
-## Expects a board without ready-made groups. Does not change the board.
+## True if some allowed shift makes a group. Expects a board without ready-made groups.
+## Does not change the board. The search is MoveFinder's, without a time limit, so the
+## answer is the same on every machine.
 static func has_possible_move(board: BoardModel) -> bool:
-	# Shifting by k one way equals shifting by length-k the other way,
-	# so one direction covers both.
-	for row: int in board.get_height():
-		for offset: int in range(1, board.get_width()):
-			if not MatchFinder.find_matches(_with_shifted_row(board, row, offset)).is_empty():
-				return true
-	for col: int in board.get_width():
-		for offset: int in range(1, board.get_height()):
-			if not MatchFinder.find_matches(_with_shifted_column(board, col, offset)).is_empty():
-				return true
-	return false
+	return not MoveFinder.search(board, 1, MoveFinder.DEFAULT_MAX_SHIFTS, 0).moves.is_empty()
 
 
-## Copy of the board with the row moved right. Tiles are shared, not copied.
-static func _with_shifted_row(board: BoardModel, row: int, offset: int) -> BoardModel:
-	var result: BoardModel = _copy(board)
-	for col: int in board.get_width():
-		result.set_tile((col + offset) % board.get_width(), row, board.get_tile(col, row))
-	return result
-
-
-## Copy of the board with the column moved down. Tiles are shared, not copied.
-static func _with_shifted_column(board: BoardModel, col: int, offset: int) -> BoardModel:
-	var result: BoardModel = _copy(board)
-	for row: int in board.get_height():
-		result.set_tile(col, (row + offset) % board.get_height(), board.get_tile(col, row))
-	return result
-
-
-static func _copy(board: BoardModel) -> BoardModel:
-	var result: BoardModel = BoardModel.new(board.get_width(), board.get_height())
-	for row: int in board.get_height():
-		for col: int in board.get_width():
-			result.set_tile(col, row, board.get_tile(col, row))
-	return result
+## The moves themselves (see MoveFinder.search); no more than limit, if it is positive.
+static func find_possible_moves(board: BoardModel, limit: int = 0) -> Array[Move]:
+	return MoveFinder.search(board, limit, MoveFinder.DEFAULT_MAX_SHIFTS, 0).moves

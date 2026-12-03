@@ -1,0 +1,11 @@
+{
+  "schema_version": 2,
+  "level_id": 9001,
+  "name": "DEV Supers",
+  "mode": "dev",
+  "board": { "width": 9, "height": 7 },
+  "colors": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE", "BLUE", "PURPLE", "GOLD"],
+  "target_score": 100000,
+  "random": { "seed": 0 },
+  "supers_enabled": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE", "BLUE", "PURPLE", "GOLD"]
+}

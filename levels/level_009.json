@@ -1,0 +1,17 @@
+{
+  "schema_version": 2,
+  "level_id": 9,
+  "name": "Level 9: Ice",
+  "mode": "tutorial",
+  "board": { "width": 8, "height": 6 },
+  "colors": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE", "BLUE"],
+  "target_score": 3400,
+  "random": { "seed": 0 },
+  "supers_enabled": ["LIME", "BEIGE", "BROWN", "GREEN", "CYAN"],
+  "debuffs": {
+    "freeze": { "initial": 2, "spawn_rate": 0.1 },
+    "stone": { "initial": 2, "spawn_rate": 0.02 },
+    "worm": { "initial": 1, "spawn_rate": 0 }
+  },
+  "tutorial": { "enabled": true, "text": "Ice holds its row and column.", "introduces": ["FREEZE"] }
+}

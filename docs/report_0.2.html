@@ -1,0 +1,236 @@
+<title>AppleRush Prototype 0.2</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one reading column; status band, then stage ledger, then mechanics, quality, build, issues, next steps. */
+:root {
+  --bg: #f4f6f2;
+  --surface: #ffffff;
+  --fg: #1b2420;
+  --muted: #5b6862;
+  --line: #d9e0da;
+  --accent: #2f7a4b;
+  --accent-soft: #e2efe6;
+  --warn: #9a5b00;
+  --warn-soft: #fbefd9;
+  --ok: #2f7a4b;
+  --font-display: "Manrope", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Manrope", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --apple-red: #d93a3a; --apple-cyan: #2bb7d6; --apple-lime: #9ccc2c; --apple-green: #1f7a3c;
+  --apple-brown: #7a4a26; --apple-beige: #e8cfa0; --apple-blue: #2f56c9; --apple-purple: #8a3fc0; --apple-gold: #d9a520;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111915; --surface: #18221d; --fg: #e6ece8; --muted: #9aa8a0; --line: #2a3630;
+    --accent: #6cc48c; --accent-soft: #1f3327; --warn: #f0b85a; --warn-soft: #33281a; --ok: #6cc48c;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111915; --surface: #18221d; --fg: #e6ece8; --muted: #9aa8a0; --line: #2a3630;
+  --accent: #6cc48c; --accent-soft: #1f3327; --warn: #f0b85a; --warn-soft: #33281a; --ok: #6cc48c;
+  color-scheme: dark;
+}
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.6;
+}
+.wrap {
+  max-width: 920px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 64px;
+  display: flex; flex-direction: column; gap: 44px;
+}
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.2; }
+h1 { font-size: clamp(2rem, 5vw, 2.8rem); font-weight: 800; letter-spacing: -0.02em; }
+h2 { font-size: 1.45rem; font-weight: 800; }
+h3 { font-size: 1.05rem; font-weight: 700; }
+p { margin: 0; max-width: 68ch; }
+section { display: flex; flex-direction: column; gap: 16px; }
+.eyebrow { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 700; }
+.mono, code { font-family: var(--font-mono); font-size: 0.88em; }
+code { background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+header { display: flex; flex-direction: column; gap: 14px; }
+.sub { color: var(--muted); }
+.status {
+  display: flex; flex-direction: column; gap: 8px;
+  border-left: 4px solid var(--warn); background: var(--warn-soft); padding: 16px 18px; border-radius: 0 8px 8px 0;
+}
+.status strong { color: var(--warn); font-size: 1.05rem; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.fact { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.fact b { font-family: var(--font-display); font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.fact span { color: var(--muted); font-size: 0.88rem; }
+.table-box { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; min-width: 560px; }
+th, td { text-align: left; vertical-align: top; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+tr:last-child td { border-bottom: 0; }
+th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; }
+td.stage { font-family: var(--font-mono); font-weight: 600; white-space: nowrap; color: var(--accent); }
+td .note { display: block; color: var(--muted); font-size: 0.9rem; }
+.apples { display: flex; flex-wrap: wrap; gap: 8px; }
+.apple { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px 3px 4px; background: var(--surface); }
+.apple i { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.block { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+ul, ol { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; }
+li { max-width: 68ch; }
+.pill { display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; }
+.pill.ok { background: var(--accent-soft); color: var(--ok); }
+.pill.wait { background: var(--warn-soft); color: var(--warn); }
+.kv { display: grid; grid-template-columns: minmax(130px, max-content) 1fr; gap: 6px 18px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+footer { color: var(--muted); font-size: 0.88rem; border-top: 1px solid var(--line); padding-top: 16px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Отчёт о работе · 2 декабря 2026</div>
+    <h1>AppleRush Prototype 0.2</h1>
+    <p class="sub">Головоломка на сдвиг рядов и столбцов (Godot 4.7.2). Версия 0.1 была принята на телефоне 30 ноября. За 0.2 добавлены все механики спецификации: SUPER-яблоки и их цепочки, лёд, камни, червяки, анимации, правила очков. Работа шла двенадцатью этапами, каждый закрывался тестами и отчётом.</p>
+    <div class="status">
+      <strong>Automated verification passed; Android device playtest pending</strong>
+      <p>Автоматические проверки на ПК пройдены, debug APK собран. Проверки на физическом телефоне ещё не было: устройство не подключали, а эмулятору нужен драйвер, который без разрешения владельца не ставился. Вердикт READY / NOT READY будет после playtest.</p>
+    </div>
+    <div class="facts">
+      <div class="fact"><b>12</b><span>этапов 0.2.1–0.2.12</span></div>
+      <div class="fact"><b>1722</b><span>автоматических проверок, 0 упавших (×3)</span></div>
+      <div class="fact"><b>9</b><span>цветов SUPER с эффектами</span></div>
+      <div class="fact"><b>3</b><span>дебафа: лёд, камень, червяк</span></div>
+    </div>
+  </header>
+
+  <section>
+    <h2>Что сделано по этапам</h2>
+    <div class="table-box">
+      <table>
+        <thead><tr><th>Этап</th><th>Результат</th></tr></thead>
+        <tbody>
+          <tr><td class="stage">0.2.1</td><td>Общая архитектура SUPER: реестр эффектов, очередь срабатываний, постоянный <code>Tile.id</code>. Новое правило клетки нового SUPER.<span class="note">Два теста 0.1 обновлены по решению владельца.</span></td></tr>
+          <tr><td class="stage">0.2.2</td><td>Цепочки SUPER → SUPER: волнами, без рекурсии, каждый SUPER срабатывает один раз за цикл.</td></tr>
+          <tr><td class="stage">0.2.3</td><td>Все девять эффектов SUPER и данные дебафов (лёд, камень, червяк).<span class="note">Решения владельца: CYAN-джокер не влияет на позицию; PURPLE и GOLD берут только уцелевшие клетки; дебаф +50.</span></td></tr>
+          <tr><td class="stage">0.2.4</td><td>Машина состояний: явные фазы хода и resolve, атомарный Restart из любой фазы.</td></tr>
+          <tr><td class="stage">0.2.5</td><td>Анимации удаления, падения и появления; ввод во время resolve закрыт.</td></tr>
+          <tr><td class="stage">0.2.6</td><td>Лёд: замороженное яблоко запрещает сдвиг своей линии, при попытке лёд вспыхивает.</td></tr>
+          <tr><td class="stage">0.2.7</td><td>Модель и отрисовка червяков; формат тестовых полей <code>BoardSerializer</code>.</td></tr>
+          <tr><td class="stage">0.2.8</td><td>Совместное движение: жест двигает все линии, связанные червяками. Концы червяков не уходят за край, обычные яблоки переходят на другую сторону.</td></tr>
+          <tr><td class="stage">0.2.9</td><td>Лёд и червяки в одном расчёте <code>MoveRules.evaluate</code>. Лёд в любой связанной линии запрещает весь ход, обойти с другой линии нельзя.</td></tr>
+          <tr><td class="stage">0.2.10</td><td>Preview и поиск ходов (<code>MoveFinder</code>) с лимитами. Исправлена ошибка 0.2.8: при сдвиге на −1 линии с червяком не было подсветки.</td></tr>
+          <tr><td class="stage">0.2.11</td><td>Очки по реестру уничтоженных фишек; округление вверх; явное состояние CASCADE_LIMIT; повторяемые прогоны через <code>APPLERUSH_SEED</code>.</td></tr>
+          <tr><td class="stage">0.2.12</td><td>Сборка Android: версия 0.2, отступы по safe area (вырез камеры), проверка APK.<span class="note">Playtest на телефоне не выполнен.</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Механики версии 0.2</h2>
+    <div class="block">
+      <h3>SUPER-яблоки</h3>
+      <p>Группа из 4 и больше создаёт SUPER своего цвета. Каждый цвет имеет свой эффект, а SUPER, задетый другим, запускает цепочку.</p>
+      <div class="apples" aria-label="Эффекты SUPER по цветам">
+        <span class="apple"><i style="background:var(--apple-red)"></i>RED · квадрат 3×3</span>
+        <span class="apple"><i style="background:var(--apple-lime)"></i>LIME · столбец</span>
+        <span class="apple"><i style="background:var(--apple-brown)"></i>BROWN · ряд</span>
+        <span class="apple"><i style="background:var(--apple-blue)"></i>BLUE · все синие</span>
+        <span class="apple"><i style="background:var(--apple-beige)"></i>BEIGE · камни</span>
+        <span class="apple"><i style="background:var(--apple-green)"></i>GREEN · червяки</span>
+        <span class="apple"><i style="background:var(--apple-cyan)"></i>CYAN · джокер</span>
+        <span class="apple"><i style="background:var(--apple-purple)"></i>PURPLE · превращение</span>
+        <span class="apple"><i style="background:var(--apple-gold)"></i>GOLD · молния</span>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="block">
+        <h3>Движение и дебафы</h3>
+        <ul>
+          <li>Лёд на синих яблоках запрещает сдвигать линию.</li>
+          <li>Камень разрывает группы и сам не совпадает.</li>
+          <li>Червяк связывает две линии: они двигаются вместе. Конец червяка не проходит через край.</li>
+          <li>Все правила движения считаются в одном месте и одинаково работают для жеста, подсветки и поиска ходов.</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h3>Ход, очки и конец уровня</h3>
+        <ul>
+          <li>Подсветка показывает только группы, которые появятся сразу после отпускания.</li>
+          <li>Каждая фишка приносит очки один раз за шаг, даже если её задели группа и два SUPER.</li>
+          <li>Очки шага × (1 + 0,5 × номер шага cascade), дробь вверх.</li>
+          <li>NO MOVES — только по полному перебору ходов. LEVEL COMPLETE — только после остановки поля.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Качество</h2>
+    <div class="grid2">
+      <div class="block">
+        <h3>Автоматические проверки</h3>
+        <ul>
+          <li>1722 проверки в 38 файлах, три прогона подряд headless: 0 упавших.</li>
+          <li>16 основных интеграционных файлов на Mobile renderer: 869 проверок, 0 упавших.</li>
+          <li>Seeded-симуляция: 5 уровней, 600 ходов, 1233 шага resolve, каждый сверен с независимым подсчётом очков.</li>
+          <li>Один и тот же seed даёт одинаковый вывод всего suite.</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h3>Проверка самих тестов</h3>
+        <ul>
+          <li>На каждом этапе код ломался намеренно, и тесты должны были это поймать. Все значимые поломки пойманы.</li>
+          <li>Ошибки и сообщения журнала разобраны: остались только ожидаемые от тестов неверных данных (331 ошибка, 4 предупреждения).</li>
+          <li>Поиск ходов: 6–13 мс на поле 8×6, 13–25 мс на 9×7.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Сборка для телефона</h2>
+    <div class="block">
+      <dl class="kv">
+        <dt>Файл</dt><dd class="mono">build/applerush-prototype-0.2-debug.apk</dd>
+        <dt>Package ID</dt><dd class="mono">com.example.applerush (как в 0.1, временный)</dd>
+        <dt>Версия</dt><dd>0.2, код 2</dd>
+        <dt>Подпись</dt><dd>debug-ключ Godot; не release, не для Google Play</dd>
+        <dt>Android</dt><dd>7.0 и новее (minSdk 24), targetSdk 36; arm64 и x86_64</dd>
+        <dt>Экран</dt><dd>обе альбомные ориентации, полный экран, отступы по вырезу камеры</dd>
+        <dt>Baseline 0.1</dt><dd>коммит <code>c4812f0</code> и APK 0.1 в папке <code>build</code></dd>
+      </dl>
+    </div>
+  </section>
+
+  <section>
+    <h2>Известные проблемы</h2>
+    <div class="table-box">
+      <table>
+        <thead><tr><th>Проблема</th><th>Статус</th></tr></thead>
+        <tbody>
+          <tr><td>Нет playtest на физическом телефоне: вырез, поворот, сворачивание, 20 минут игры, FPS, нагрев.</td><td><span class="pill wait">ждёт устройства</span></td></tr>
+          <tr><td>Один раз за весь этап 0.2.11 упал тест «Restart в NO_MOVES»; он зависит от реального времени, повторить не удалось.</td><td><span class="pill wait">наблюдение</span></td></tr>
+          <tr><td>Цель 1000 очков не сбалансирована.</td><td><span class="pill wait">после playtest</span></td></tr>
+          <tr><td>Нет кнопки «Подсказка» из спецификации; логика выбора хода готова.</td><td><span class="pill wait">нужно решение</span></td></tr>
+          <tr><td>Dev-уровни выбираются только правкой сцены и пересборкой.</td><td><span class="pill ok">не критично</span></td></tr>
+          <tr><td>Неиспользуемый <code>apple.tscn</code> попадает в сборку.</td><td><span class="pill ok">не критично</span></td></tr>
+          <tr><td>Package ID и ключ подписи временные; для публикации нужны свои.</td><td><span class="pill ok">вне этапа</span></td></tr>
+          <tr><td>Изменения 0.2 не закоммичены в git.</td><td><span class="pill wait">рекомендуется</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Что нужно дальше</h2>
+    <ol>
+      <li>Закоммитить 0.2 в git, чтобы обе версии были сохранены.</li>
+      <li>Установить APK на телефон (USB-отладка или копирование файла) и пройти checklist из <code>docs/prototype_0.2.md</code>.</li>
+      <li>Сообщить модель телефона, версию Android и найденные проблемы. По ним будет выставлен вердикт READY / NOT READY.</li>
+      <li>Решить, нужна ли кнопка «Подсказка» в этой версии.</li>
+    </ol>
+  </section>
+
+  <footer>Подробности: changelog, known issues и checklist для телефона в <code>docs/prototype_0.2.md</code>; архитектура и правила в <code>docs/architecture.md</code>.</footer>
+</div>

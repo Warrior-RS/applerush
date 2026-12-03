@@ -1,0 +1,16 @@
+{
+  "schema_version": 2,
+  "level_id": 6,
+  "name": "Level 6: Worm",
+  "mode": "tutorial",
+  "board": { "width": 8, "height": 6 },
+  "colors": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE"],
+  "target_score": 2500,
+  "random": { "seed": 0 },
+  "supers_enabled": ["LIME", "BEIGE", "BROWN"],
+  "debuffs": {
+    "stone": { "initial": 2, "spawn_rate": 0.02 },
+    "worm": { "initial": 1, "spawn_rate": 0 }
+  },
+  "tutorial": { "enabled": true, "text": "A worm makes two lines move together.", "introduces": ["WORM"] }
+}

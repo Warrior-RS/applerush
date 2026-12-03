@@ -1,0 +1,27 @@
+{
+  "schema_version": 2,
+  "level_id": 9103,
+  "name": "TEST WORM",
+  "mode": "dev",
+  "board": { "width": 8, "height": 6 },
+  "colors": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE", "BLUE"],
+  "target_score": 1000,
+  "random": { "seed": 0 },
+  "supers_enabled": ["RED", "CYAN", "LIME", "GREEN", "BROWN", "BEIGE", "BLUE"],
+  "dev": {
+    "endless": true,
+    "test_board": {
+      "rows": [
+        "R C L G B G G C",
+        "C L G B G R C L",
+        "L G B E R C L G",
+        "G B E R C L G B",
+        "B E R C L G B E",
+        "E R C L G B E R"
+      ],
+      "worms": [
+        { "id": 1, "source": [2, 1], "target": [5, 4] }
+      ]
+    }
+  }
+}
